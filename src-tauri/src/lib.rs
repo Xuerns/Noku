@@ -1,15 +1,45 @@
 mod media;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{Emitter, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{Emitter, Manager, PhysicalPosition, State, WebviewWindow};
 
-const COLLAPSED_HIT_W: f64 = 364.0;
+const DEFAULT_COLLAPSED_W: f64 = 340.0;
+const MIN_COLLAPSED_W: f64 = 96.0;
+const MAX_COLLAPSED_W: f64 = 680.0;
+const COLLAPSED_SHOULDER_PAD: f64 = 24.0;
 const COLLAPSED_HIT_H: f64 = 38.0;
 const EXPANDED_HIT_W: f64 = 700.0;
 const EXPANDED_HIT_H: f64 = 204.0;
 const TOP_DOCK_OFFSET_Y: f64 = 0.0;
+
+struct DockHitState {
+    collapsed_width: Arc<AtomicU64>,
+}
+
+impl DockHitState {
+    fn new() -> Self {
+        Self {
+            collapsed_width: Arc::new(AtomicU64::new(DEFAULT_COLLAPSED_W.to_bits())),
+        }
+    }
+
+    fn set_collapsed_width(&self, width: f64) {
+        let clamped = if width.is_finite() {
+            width.clamp(MIN_COLLAPSED_W, MAX_COLLAPSED_W)
+        } else {
+            DEFAULT_COLLAPSED_W
+        };
+        self.collapsed_width
+            .store(clamped.to_bits(), Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+fn set_collapsed_width(hit_state: State<'_, DockHitState>, width: f64) {
+    hit_state.set_collapsed_width(width);
+}
 
 fn position_window_top(window: &WebviewWindow) {
     let monitor = window
@@ -38,11 +68,15 @@ fn position_window_top(window: &WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let is_expanded = Arc::new(AtomicBool::new(false));
+    let hit_state = DockHitState::new();
+    let watch_collapsed_width = Arc::clone(&hit_state.collapsed_width);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(hit_state)
         .manage(media::MediaController::new())
         .invoke_handler(tauri::generate_handler![
+            set_collapsed_width,
             media::get_media_state,
             media::media_toggle_play_pause,
             media::media_next,
@@ -94,7 +128,9 @@ pub fn run() {
                     let (hit_w, hit_h) = if currently_expanded {
                         (EXPANDED_HIT_W, EXPANDED_HIT_H)
                     } else {
-                        (COLLAPSED_HIT_W, COLLAPSED_HIT_H)
+                        let collapsed_w =
+                            f64::from_bits(watch_collapsed_width.load(Ordering::Relaxed));
+                        (collapsed_w + COLLAPSED_SHOULDER_PAD, COLLAPSED_HIT_H)
                     };
 
                     let hit_x = (win_w - hit_w) / 2.0;

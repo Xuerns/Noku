@@ -104,6 +104,6 @@
 
   <div class="flex shrink-0 items-center gap-2 text-[11px] leading-none">
     <span class="text-fg-subtle">{dateText}</span>
-    <span class="font-mono tabular-nums text-fg-muted">{timeText}</span>
+    <span class="font-mono font-bold tabular-nums text-fg">{timeText}</span>
   </div>
 </header>

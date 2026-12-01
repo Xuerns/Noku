@@ -1,6 +1,7 @@
 import type { ThemeMode } from "$lib/types/dock";
 
 const THEME_STORAGE_KEY = "color-scheme";
+const DYNAMIC_WIDTH_STORAGE_KEY = "noku.dock.dynamic_width";
 
 function readStoredTheme(): ThemeMode {
   if (typeof window === "undefined") {
@@ -13,6 +14,19 @@ function readStoredTheme(): ThemeMode {
     }
   } catch {}
   return "system";
+}
+
+function readStoredDynamicWidth(): boolean {
+  if (typeof window === "undefined") {
+    return true;
+  }
+  try {
+    const raw = window.localStorage.getItem(DYNAMIC_WIDTH_STORAGE_KEY);
+    if (raw === "false") {
+      return false;
+    }
+  } catch {}
+  return true;
 }
 
 function readSystemScheme(): "light" | "dark" {
@@ -38,6 +52,7 @@ function syncColorSchemeMeta(mode: ThemeMode) {
 export function createDockPreferences() {
   let theme = $state<ThemeMode>(readStoredTheme());
   let systemScheme = $state<"light" | "dark">(readSystemScheme());
+  let dynamicWidth = $state<boolean>(readStoredDynamicWidth());
 
   function setTheme(mode: ThemeMode) {
     theme = mode;
@@ -54,6 +69,16 @@ export function createDockPreferences() {
     } catch {}
   }
 
+  function setDynamicWidth(enabled: boolean) {
+    dynamicWidth = enabled;
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      window.localStorage.setItem(DYNAMIC_WIDTH_STORAGE_KEY, String(enabled));
+    } catch {}
+  }
+
   function mount(): () => void {
     if (typeof window === "undefined") {
       return () => {};
@@ -66,12 +91,13 @@ export function createDockPreferences() {
       systemScheme = event.matches ? "dark" : "light";
     };
     const handleStorage = (event: StorageEvent) => {
-      if (event.key !== THEME_STORAGE_KEY) {
-        return;
+      if (event.key === THEME_STORAGE_KEY) {
+        const next = readStoredTheme();
+        theme = next;
+        syncColorSchemeMeta(next);
+      } else if (event.key === DYNAMIC_WIDTH_STORAGE_KEY) {
+        dynamicWidth = readStoredDynamicWidth();
       }
-      const next = readStoredTheme();
-      theme = next;
-      syncColorSchemeMeta(next);
     };
 
     mediaQuery.addEventListener("change", handleMediaChange);
@@ -90,7 +116,11 @@ export function createDockPreferences() {
     get systemScheme() {
       return systemScheme;
     },
+    get dynamicWidth() {
+      return dynamicWidth;
+    },
     setTheme,
+    setDynamicWidth,
     mount,
   };
 }

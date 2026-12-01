@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
+  import DockClockCompact from "$lib/components/DockClockCompact.svelte";
   import DockMediaCompact from "$lib/components/DockMediaCompact.svelte";
   import DockMediaExpanded from "$lib/components/DockMediaExpanded.svelte";
   import DockMenuBar from "$lib/components/DockMenuBar.svelte";
@@ -12,14 +14,36 @@
   import { createDockPreferences } from "$lib/stores/preferences.svelte";
   import type { DockTabId } from "$lib/types/dock";
 
+  const DEFAULT_COLLAPSED_WIDTH = 340;
+  const MIN_DYNAMIC_WIDTH = 104;
+  const MAX_DYNAMIC_WIDTH = 380;
+
   const isTauriRuntime =
     typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
   let expanded = $state(false);
   let activeTab = $state<DockTabId>("media");
   let previewMode = $state<PreviewMediaMode>("playing");
+  let measuredCompactWidth = $state(DEFAULT_COLLAPSED_WIDTH);
   const mediaController = createMediaController(isTauriRuntime);
   const preferences = createDockPreferences();
+
+  let collapsedWidth = $derived(
+    preferences.dynamicWidth
+      ? Math.min(
+          MAX_DYNAMIC_WIDTH,
+          Math.max(MIN_DYNAMIC_WIDTH, Math.ceil(measuredCompactWidth) + 6)
+        )
+      : DEFAULT_COLLAPSED_WIDTH
+  );
+
+  $effect(() => {
+    const width = collapsedWidth;
+    if (!isTauriRuntime) {
+      return;
+    }
+    invoke("set_collapsed_width", { width }).catch(() => {});
+  });
 
   onMount(() => {
     if (!isTauriRuntime) {
@@ -55,6 +79,10 @@
     }
   }
 
+  function handleCompactWidth(width: number) {
+    measuredCompactWidth = width;
+  }
+
   function selectPreviewMode(mode: PreviewMediaMode) {
     previewMode = mode;
     mediaController.setPreviewMode(mode);
@@ -63,7 +91,8 @@
 
 <main class="pointer-events-none grid h-screen w-screen items-start justify-items-center">
   <section
-    class="group dock-spring pointer-events-auto relative h-8 w-[340px] overflow-visible rounded-b-[16px] border-0 bg-dock text-dock data-[expanded=true]:h-[192px] data-[expanded=true]:w-[680px] data-[expanded=true]:rounded-b-[26px] data-[expanded=true]:bg-dock-expanded data-[expanded=true]:text-dock-expanded"
+    class="group dock-spring pointer-events-auto relative h-8 w-[var(--dock-collapsed-w)] overflow-visible rounded-b-[16px] border-0 bg-dock text-dock data-[expanded=true]:h-[192px] data-[expanded=true]:w-[680px] data-[expanded=true]:rounded-b-[26px] data-[expanded=true]:bg-dock-expanded data-[expanded=true]:text-dock-expanded"
+    style={`--dock-collapsed-w: ${collapsedWidth}px`}
     data-expanded={expanded}
     aria-label="Noku Dock"
     onpointerenter={handlePointerEnter}
@@ -85,22 +114,25 @@
     </svg>
 
     <div class="relative size-full overflow-hidden rounded-b-[inherit] text-fg">
-      {#if mediaController.state.active}
-        <div
-          class="dock-panel absolute inset-0"
-          class:opacity-100={!expanded}
-          class:translate-y-0={!expanded}
-          class:opacity-0={expanded}
-          class:-translate-y-1={expanded}
-          class:pointer-events-none={expanded}
-          aria-hidden={expanded}
-        >
+      <div
+        class="dock-panel absolute inset-0"
+        class:opacity-100={!expanded}
+        class:translate-y-0={!expanded}
+        class:opacity-0={expanded}
+        class:-translate-y-1={expanded}
+        class:pointer-events-none={expanded}
+        aria-hidden={expanded}
+      >
+        {#if mediaController.state.active}
           <DockMediaCompact
             media={mediaController.state}
             currentPositionMs={mediaController.currentPositionMs}
+            onNaturalWidth={handleCompactWidth}
           />
-        </div>
-      {/if}
+        {:else}
+          <DockClockCompact onNaturalWidth={handleCompactWidth} />
+        {/if}
+      </div>
 
       <div
         class="dock-panel absolute inset-0 flex flex-col"
@@ -147,7 +179,9 @@
             <DockSettingsPanel
               theme={preferences.theme}
               systemScheme={preferences.systemScheme}
+              dynamicWidth={preferences.dynamicWidth}
               onSelectTheme={preferences.setTheme}
+              onChangeDynamicWidth={preferences.setDynamicWidth}
             />
           </div>
         </div>
