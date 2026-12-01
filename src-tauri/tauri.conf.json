@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "noku-backend",
+  "productName": "Noku",
   "version": "0.1.0",
   "identifier": "com.noku",
   "build": {
@@ -12,9 +12,17 @@
   "app": {
     "windows": [
       {
-        "title": "noku-backend",
-        "width": 800,
-        "height": 600
+        "label": "main",
+        "title": "Noku",
+        "width": 760,
+        "height": 224,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false
       }
     ],
     "security": {
