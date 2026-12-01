@@ -1,14 +1,171 @@
 @import "tailwindcss";
 
-@theme {
-  --color-dock: #141417;
-  --color-dock-expanded: #18181c;
-  --color-preview: #1c1c22;
+@theme inline {
+  --color-dock: var(--dock-bg);
+  --color-dock-expanded: var(--dock-expanded-bg);
+  --color-surface: var(--dock-surface);
+  --color-surface-subtle: var(--dock-surface-subtle);
+  --color-surface-hover: var(--dock-surface-hover);
+  --color-line: var(--dock-border);
+  --color-line-strong: var(--dock-border-strong);
+  --color-fg: var(--dock-fg);
+  --color-fg-muted: var(--dock-fg-muted);
+  --color-fg-subtle: var(--dock-fg-subtle);
+  --color-accent: var(--dock-accent-bg);
+  --color-accent-fg: var(--dock-accent-fg);
+  --color-accent-hover: var(--dock-accent-hover);
+  --color-preview: var(--dock-preview);
 }
 
 @layer base {
   :root {
-    color-scheme: dark;
+    --dock-bg-light: #f2f2f6;
+    --dock-bg-dark: #141417;
+    --dock-expanded-bg-light: #f8f8fb;
+    --dock-expanded-bg-dark: #18181c;
+    --dock-surface-light: #e8e8ee;
+    --dock-surface-dark: #202027;
+    --dock-surface-subtle-light: #eeeef4;
+    --dock-surface-subtle-dark: #141417;
+    --dock-surface-hover-light: rgba(20, 20, 26, 0.07);
+    --dock-surface-hover-dark: rgba(255, 255, 255, 0.08);
+    --dock-border-light: rgba(20, 20, 26, 0.1);
+    --dock-border-dark: rgba(255, 255, 255, 0.07);
+    --dock-border-strong-light: #d2d2dc;
+    --dock-border-strong-dark: #2d2d37;
+    --dock-fg-light: #141418;
+    --dock-fg-dark: #f4f4f5;
+    --dock-fg-muted-light: #52525b;
+    --dock-fg-muted-dark: #a1a1aa;
+    --dock-fg-subtle-light: #71717a;
+    --dock-fg-subtle-dark: #71717a;
+    --dock-accent-bg-light: #18181c;
+    --dock-accent-bg-dark: #f4f4f5;
+    --dock-accent-fg-light: #fafafa;
+    --dock-accent-fg-dark: #09090b;
+    --dock-accent-hover-light: #2b2b34;
+    --dock-accent-hover-dark: #ffffff;
+    --dock-slider-track-light: #828290;
+    --dock-slider-track-dark: #666673;
+    --dock-slider-fill-light: #18181c;
+    --dock-slider-fill-dark: #ececf1;
+    --dock-slider-paused-light: #71717a;
+    --dock-slider-paused-dark: #9e9ea9;
+    --dock-preview-light: #e4e4ec;
+    --dock-preview-dark: #1c1c22;
+
+    --dock-bg: var(--dock-bg-light);
+    --dock-expanded-bg: var(--dock-expanded-bg-light);
+    --dock-surface: var(--dock-surface-light);
+    --dock-surface-subtle: var(--dock-surface-subtle-light);
+    --dock-surface-hover: var(--dock-surface-hover-light);
+    --dock-border: var(--dock-border-light);
+    --dock-border-strong: var(--dock-border-strong-light);
+    --dock-fg: var(--dock-fg-light);
+    --dock-fg-muted: var(--dock-fg-muted-light);
+    --dock-fg-subtle: var(--dock-fg-subtle-light);
+    --dock-accent-bg: var(--dock-accent-bg-light);
+    --dock-accent-fg: var(--dock-accent-fg-light);
+    --dock-accent-hover: var(--dock-accent-hover-light);
+    --dock-slider-track: var(--dock-slider-track-light);
+    --dock-slider-fill: var(--dock-slider-fill-light);
+    --dock-slider-paused: var(--dock-slider-paused-light);
+    --dock-preview: var(--dock-preview-light);
+
+    @media (prefers-color-scheme: dark) {
+      --dock-bg: var(--dock-bg-dark);
+      --dock-expanded-bg: var(--dock-expanded-bg-dark);
+      --dock-surface: var(--dock-surface-dark);
+      --dock-surface-subtle: var(--dock-surface-subtle-dark);
+      --dock-surface-hover: var(--dock-surface-hover-dark);
+      --dock-border: var(--dock-border-dark);
+      --dock-border-strong: var(--dock-border-strong-dark);
+      --dock-fg: var(--dock-fg-dark);
+      --dock-fg-muted: var(--dock-fg-muted-dark);
+      --dock-fg-subtle: var(--dock-fg-subtle-dark);
+      --dock-accent-bg: var(--dock-accent-bg-dark);
+      --dock-accent-fg: var(--dock-accent-fg-dark);
+      --dock-accent-hover: var(--dock-accent-hover-dark);
+      --dock-slider-track: var(--dock-slider-track-dark);
+      --dock-slider-fill: var(--dock-slider-fill-dark);
+      --dock-slider-paused: var(--dock-slider-paused-dark);
+      --dock-preview: var(--dock-preview-dark);
+    }
+
+    @supports (color: light-dark(white, black)) {
+      --dock-bg: light-dark(var(--dock-bg-light), var(--dock-bg-dark));
+      --dock-expanded-bg: light-dark(
+        var(--dock-expanded-bg-light),
+        var(--dock-expanded-bg-dark)
+      );
+      --dock-surface: light-dark(
+        var(--dock-surface-light),
+        var(--dock-surface-dark)
+      );
+      --dock-surface-subtle: light-dark(
+        var(--dock-surface-subtle-light),
+        var(--dock-surface-subtle-dark)
+      );
+      --dock-surface-hover: light-dark(
+        var(--dock-surface-hover-light),
+        var(--dock-surface-hover-dark)
+      );
+      --dock-border: light-dark(
+        var(--dock-border-light),
+        var(--dock-border-dark)
+      );
+      --dock-border-strong: light-dark(
+        var(--dock-border-strong-light),
+        var(--dock-border-strong-dark)
+      );
+      --dock-fg: light-dark(var(--dock-fg-light), var(--dock-fg-dark));
+      --dock-fg-muted: light-dark(
+        var(--dock-fg-muted-light),
+        var(--dock-fg-muted-dark)
+      );
+      --dock-fg-subtle: light-dark(
+        var(--dock-fg-subtle-light),
+        var(--dock-fg-subtle-dark)
+      );
+      --dock-accent-bg: light-dark(
+        var(--dock-accent-bg-light),
+        var(--dock-accent-bg-dark)
+      );
+      --dock-accent-fg: light-dark(
+        var(--dock-accent-fg-light),
+        var(--dock-accent-fg-dark)
+      );
+      --dock-accent-hover: light-dark(
+        var(--dock-accent-hover-light),
+        var(--dock-accent-hover-dark)
+      );
+      --dock-slider-track: light-dark(
+        var(--dock-slider-track-light),
+        var(--dock-slider-track-dark)
+      );
+      --dock-slider-fill: light-dark(
+        var(--dock-slider-fill-light),
+        var(--dock-slider-fill-dark)
+      );
+      --dock-slider-paused: light-dark(
+        var(--dock-slider-paused-light),
+        var(--dock-slider-paused-dark)
+      );
+      --dock-preview: light-dark(
+        var(--dock-preview-light),
+        var(--dock-preview-dark)
+      );
+    }
+
+    color-scheme: light dark;
+
+    &:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+
+    &:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
   }
 
   html,
@@ -20,6 +177,13 @@
     overflow: hidden;
     background: transparent;
     user-select: none;
+    font-family:
+      "Segoe UI Variable Text",
+      "Segoe UI",
+      -apple-system,
+      BlinkMacSystemFont,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 
   html[data-preview="browser"],
@@ -75,5 +239,225 @@
           height 640ms cubic-bezier(0.16, 1, 0.3, 1);
       }
     }
+  }
+
+  .dock-panel {
+    transition:
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .dock-tablist {
+    anchor-scope: --active-dock-tab;
+  }
+
+  .dock-tab[aria-selected="true"] {
+    color: var(--dock-fg);
+    anchor-name: --active-dock-tab;
+  }
+
+  .dock-tablist::before {
+    content: "";
+    position: absolute;
+    position-anchor: --active-dock-tab;
+    inset-inline-start: calc(anchor(self-start) + 6px);
+    inset-inline-end: calc(anchor(self-end) + 6px);
+    inset-block-end: 0;
+    border-block-end: 2px solid var(--dock-fg);
+    pointer-events: none;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: inset 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  @supports not (position-anchor: --active-dock-tab) {
+    .dock-tablist::before {
+      content: none;
+    }
+
+    .dock-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 6px;
+      inset-block-end: 0;
+      border-block-end: 2px solid var(--dock-fg);
+    }
+  }
+
+  .eq-bar {
+    transform-box: fill-box;
+    transform-origin: bottom;
+  }
+
+  .eq-bar-1 {
+    transform: scaleY(0.58);
+  }
+
+  .eq-bar-2 {
+    transform: scaleY(0.95);
+  }
+
+  .eq-bar-3 {
+    transform: scaleY(0.75);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .eq-bar-1 {
+      animation: eq-bounce-1 740ms ease-in-out infinite;
+    }
+
+    .eq-bar-2 {
+      animation: eq-bounce-2 580ms ease-in-out infinite;
+    }
+
+    .eq-bar-3 {
+      animation: eq-bounce-3 860ms ease-in-out infinite;
+    }
+  }
+
+  .media-seek {
+    --slider-track-size: 4px;
+    --slider-thumb-size: 10px;
+    --slider-track-radius: 2px;
+    --slider-thumb-radius: 3px;
+    --slider-track-color: var(--dock-slider-track);
+    --slider-fill-color: var(--dock-slider-fill);
+    --slider-thumb-color: var(--dock-slider-fill);
+    --slider-direction: to right;
+
+    appearance: none;
+    inline-size: 100%;
+    block-size: 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &:dir(rtl) {
+      --slider-direction: to left;
+    }
+
+    &[data-paused="true"] {
+      --slider-fill-color: var(--dock-slider-paused);
+      --slider-thumb-color: var(--dock-slider-paused);
+    }
+
+    &[data-idle="true"] {
+      --slider-fill-color: var(--dock-slider-track);
+      --slider-thumb-color: transparent;
+    }
+
+    &:hover:not(:disabled) {
+      --slider-track-size: 5px;
+      --slider-thumb-size: 12px;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.45;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--slider-fill-color);
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+  }
+
+  .media-seek::-webkit-slider-runnable-track {
+    block-size: var(--slider-track-size);
+    border: 0;
+    border-radius: var(--slider-track-radius);
+    background: linear-gradient(
+      var(--slider-direction),
+      var(--slider-fill-color) var(--slider-progress, 0%),
+      var(--slider-track-color) var(--slider-progress, 0%)
+    );
+    transition: height 150ms ease;
+  }
+
+  .media-seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    margin-block-start: calc(
+      (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+    );
+    border: 0;
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+    transition:
+      width 150ms ease,
+      height 150ms ease,
+      margin-block-start 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .media-seek::-moz-range-track {
+    block-size: var(--slider-track-size);
+    border: 0;
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-track-color);
+  }
+
+  .media-seek::-moz-range-progress {
+    block-size: var(--slider-track-size);
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-fill-color);
+  }
+
+  .media-seek::-moz-range-thumb {
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    border: 0;
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+  }
+}
+
+@keyframes eq-bounce-1 {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  40% {
+    transform: scaleY(0.9);
+  }
+  70% {
+    transform: scaleY(0.48);
+  }
+}
+
+@keyframes eq-bounce-2 {
+  0%,
+  100% {
+    transform: scaleY(0.95);
+  }
+  45% {
+    transform: scaleY(0.28);
+  }
+  75% {
+    transform: scaleY(0.78);
+  }
+}
+
+@keyframes eq-bounce-3 {
+  0%,
+  100% {
+    transform: scaleY(0.5);
+  }
+  35% {
+    transform: scaleY(1);
+  }
+  65% {
+    transform: scaleY(0.3);
   }
 }

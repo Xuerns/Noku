@@ -1,11 +1,25 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
+  import DockMediaCompact from "$lib/components/DockMediaCompact.svelte";
+  import DockMediaExpanded from "$lib/components/DockMediaExpanded.svelte";
+  import DockMenuBar from "$lib/components/DockMenuBar.svelte";
+  import DockSettingsPanel from "$lib/components/DockSettingsPanel.svelte";
+  import {
+    createMediaController,
+    type PreviewMediaMode,
+  } from "$lib/stores/media.svelte";
+  import { createDockPreferences } from "$lib/stores/preferences.svelte";
+  import type { DockTabId } from "$lib/types/dock";
 
   const isTauriRuntime =
     typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
   let expanded = $state(false);
+  let activeTab = $state<DockTabId>("media");
+  let previewMode = $state<PreviewMediaMode>("playing");
+  const mediaController = createMediaController(isTauriRuntime);
+  const preferences = createDockPreferences();
 
   onMount(() => {
     if (!isTauriRuntime) {
@@ -13,6 +27,8 @@
     }
 
     let unlistenHover: (() => void) | undefined;
+    const stopMedia = mediaController.mount();
+    const stopPreferences = preferences.mount();
 
     if (isTauriRuntime) {
       listen<boolean>("dock-hover", (event) => {
@@ -23,6 +39,8 @@
     }
 
     return () => {
+      stopMedia();
+      stopPreferences();
       unlistenHover?.();
     };
   });
@@ -35,6 +53,11 @@
     if (!isTauriRuntime) {
       expanded = false;
     }
+  }
+
+  function selectPreviewMode(mode: PreviewMediaMode) {
+    previewMode = mode;
+    mediaController.setPreviewMode(mode);
   }
 </script>
 
@@ -60,5 +83,97 @@
     >
       <path d="M0 0H24C10.7452 0 0 10.7452 0 24V0Z" fill="currentColor" />
     </svg>
+
+    <div class="relative size-full overflow-hidden rounded-b-[inherit] text-fg">
+      {#if mediaController.state.active}
+        <div
+          class="dock-panel absolute inset-0"
+          class:opacity-100={!expanded}
+          class:translate-y-0={!expanded}
+          class:opacity-0={expanded}
+          class:-translate-y-1={expanded}
+          class:pointer-events-none={expanded}
+          aria-hidden={expanded}
+        >
+          <DockMediaCompact
+            media={mediaController.state}
+            currentPositionMs={mediaController.currentPositionMs}
+          />
+        </div>
+      {/if}
+
+      <div
+        class="dock-panel absolute inset-0 flex flex-col"
+        class:opacity-100={expanded}
+        class:translate-y-0={expanded}
+        class:delay-75={expanded}
+        class:opacity-0={!expanded}
+        class:-translate-y-1.5={!expanded}
+        class:pointer-events-none={!expanded}
+        aria-hidden={!expanded}
+      >
+        <DockMenuBar
+          {activeTab}
+          onSelect={(tab) => {
+            activeTab = tab;
+          }}
+        />
+
+        <div class="grid min-h-0 flex-1">
+          <div
+            role="tabpanel"
+            aria-labelledby="dock-tab-media"
+            class="[grid-area:1/1] min-h-0"
+            hidden={activeTab !== "media"}
+          >
+            <DockMediaExpanded
+              media={mediaController.state}
+              currentPositionMs={mediaController.currentPositionMs}
+              progressPercent={mediaController.progressPercent}
+              onTogglePlayPause={mediaController.togglePlayPause}
+              onNext={mediaController.next}
+              onPrevious={mediaController.previous}
+              onSeekInput={mediaController.previewSeek}
+              onSeekCommit={mediaController.commitSeek}
+            />
+          </div>
+
+          <div
+            role="tabpanel"
+            aria-labelledby="dock-tab-settings"
+            class="[grid-area:1/1] min-h-0"
+            hidden={activeTab !== "settings"}
+          >
+            <DockSettingsPanel
+              theme={preferences.theme}
+              systemScheme={preferences.systemScheme}
+              onSelectTheme={preferences.setTheme}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
+
+  {#if !isTauriRuntime}
+    <div
+      class="pointer-events-auto fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-line bg-dock p-1 font-mono text-xs"
+      role="group"
+      aria-label="Preview media state"
+    >
+      {#each (["playing", "paused", "idle"] as const) as mode}
+        <button
+          type="button"
+          class={`rounded-md px-3 py-1.5 uppercase tracking-wider transition-colors duration-150 ${
+            previewMode === mode
+              ? "bg-accent text-accent-fg"
+              : "text-fg-muted hover:text-fg"
+          }`}
+          onclick={() => selectPreviewMode(mode)}
+        >
+          {mode}
+        </button>
+      {/each}
+    </div>
+  {/if}
 </main>

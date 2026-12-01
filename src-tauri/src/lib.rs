@@ -1,3 +1,5 @@
+mod media;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -39,7 +41,18 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(media::MediaController::new())
+        .invoke_handler(tauri::generate_handler![
+            media::get_media_state,
+            media::media_toggle_play_pause,
+            media::media_next,
+            media::media_previous,
+            media::media_seek
+        ])
         .setup(move |app| {
+            let controller = app.state::<media::MediaController>();
+            controller.start(app.handle().clone());
+
             let Some(window) = app.get_webview_window("main") else {
                 return Ok(());
             };
