@@ -1,9 +1,10 @@
+mod converter;
 mod media;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{Emitter, Manager, PhysicalPosition, State, WebviewWindow};
+use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent};
 
 const DEFAULT_COLLAPSED_W: f64 = 340.0;
 const MIN_COLLAPSED_W: f64 = 96.0;
@@ -16,12 +17,16 @@ const TOP_DOCK_OFFSET_Y: f64 = 0.0;
 
 struct DockHitState {
     collapsed_width: Arc<AtomicU64>,
+    pinned: Arc<AtomicBool>,
+    dragging_files: Arc<AtomicBool>,
 }
 
 impl DockHitState {
     fn new() -> Self {
         Self {
             collapsed_width: Arc::new(AtomicU64::new(DEFAULT_COLLAPSED_W.to_bits())),
+            pinned: Arc::new(AtomicBool::new(false)),
+            dragging_files: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -34,11 +39,20 @@ impl DockHitState {
         self.collapsed_width
             .store(clamped.to_bits(), Ordering::Relaxed);
     }
+
+    fn set_pinned(&self, pinned: bool) {
+        self.pinned.store(pinned, Ordering::Relaxed);
+    }
 }
 
 #[tauri::command]
 fn set_collapsed_width(hit_state: State<'_, DockHitState>, width: f64) {
     hit_state.set_collapsed_width(width);
+}
+
+#[tauri::command]
+fn set_dock_pinned(hit_state: State<'_, DockHitState>, pinned: bool) {
+    hit_state.set_pinned(pinned);
 }
 
 fn position_window_top(window: &WebviewWindow) {
@@ -70,18 +84,30 @@ pub fn run() {
     let is_expanded = Arc::new(AtomicBool::new(false));
     let hit_state = DockHitState::new();
     let watch_collapsed_width = Arc::clone(&hit_state.collapsed_width);
+    let watch_pinned = Arc::clone(&hit_state.pinned);
+    let watch_dragging = Arc::clone(&hit_state.dragging_files);
+    let event_dragging = Arc::clone(&hit_state.dragging_files);
+    let event_expanded = Arc::clone(&is_expanded);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(hit_state)
         .manage(media::MediaController::new())
+        .manage(converter::ConverterAccessState::new())
         .invoke_handler(tauri::generate_handler![
             set_collapsed_width,
+            set_dock_pinned,
             media::get_media_state,
             media::media_toggle_play_pause,
             media::media_next,
             media::media_previous,
-            media::media_seek
+            media::media_seek,
+            converter::pick_image_files,
+            converter::clear_authorized_inputs,
+            converter::inspect_images,
+            converter::convert_images,
+            converter::reveal_converted_file
         ])
         .setup(move |app| {
             let controller = app.state::<media::MediaController>();
@@ -94,6 +120,39 @@ pub fn run() {
             position_window_top(&window);
             let _ = window.set_ignore_cursor_events(true);
             let _ = window.show();
+
+            let dnd_window = window.clone();
+            let dnd_app = app.handle().clone();
+            window.on_window_event(move |event| {
+                if let WindowEvent::DragDrop(drag_event) = event {
+                    match drag_event {
+                        DragDropEvent::Enter { .. } | DragDropEvent::Over { .. } => {
+                            let was_dragging = event_dragging.swap(true, Ordering::Relaxed);
+                            if !event_expanded.swap(true, Ordering::Relaxed) {
+                                let _ = dnd_window.set_ignore_cursor_events(false);
+                                let _ = dnd_window.emit("dock-hover", true);
+                            }
+                            if !was_dragging {
+                                let _ = dnd_window.emit("dock-drag-state", true);
+                            }
+                        }
+                        DragDropEvent::Drop { paths, .. } => {
+                            event_dragging.store(false, Ordering::Relaxed);
+                            let _ = dnd_window.emit("dock-drag-state", false);
+                            let access = dnd_app.state::<converter::ConverterAccessState>();
+                            let authorized = access.authorize_inputs(paths);
+                            if !authorized.is_empty() {
+                                let _ = dnd_window.emit("dock-files-dropped", authorized);
+                            }
+                        }
+                        DragDropEvent::Leave => {
+                            event_dragging.store(false, Ordering::Relaxed);
+                            let _ = dnd_window.emit("dock-drag-state", false);
+                        }
+                        _ => {}
+                    }
+                }
+            });
 
             let watch_app = app.handle().clone();
             let watch_expanded = Arc::clone(&is_expanded);
@@ -124,6 +183,8 @@ pub fn run() {
                     let win_w = outer_size.width as f64 / scale;
 
                     let currently_expanded = watch_expanded.load(Ordering::Relaxed);
+                    let is_pinned = watch_pinned.load(Ordering::Relaxed);
+                    let is_dragging = watch_dragging.load(Ordering::Relaxed);
 
                     let (hit_w, hit_h) = if currently_expanded {
                         (EXPANDED_HIT_W, EXPANDED_HIT_H)
@@ -141,14 +202,14 @@ pub fn run() {
                         && rel_y >= hit_y
                         && rel_y <= hit_y + hit_h;
 
-                    if inside {
+                    if inside || is_dragging {
                         leave_ticks = 0;
                         if !currently_expanded {
                             watch_expanded.store(true, Ordering::Relaxed);
                             let _ = watch_window.set_ignore_cursor_events(false);
                             let _ = watch_window.emit("dock-hover", true);
                         }
-                    } else if currently_expanded {
+                    } else if currently_expanded && !is_pinned {
                         leave_ticks = leave_ticks.saturating_add(1);
                         if leave_ticks >= 6 {
                             leave_ticks = 0;
@@ -156,6 +217,8 @@ pub fn run() {
                             let _ = watch_window.set_ignore_cursor_events(true);
                             let _ = watch_window.emit("dock-hover", false);
                         }
+                    } else if is_pinned {
+                        leave_ticks = 0;
                     }
                 }
             });

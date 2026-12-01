@@ -3,10 +3,14 @@
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import DockClockCompact from "$lib/components/DockClockCompact.svelte";
+  import DockConvertPanel from "$lib/components/DockConvertPanel.svelte";
   import DockMediaCompact from "$lib/components/DockMediaCompact.svelte";
   import DockMediaExpanded from "$lib/components/DockMediaExpanded.svelte";
   import DockMenuBar from "$lib/components/DockMenuBar.svelte";
+  import DockSavedCompact from "$lib/components/DockSavedCompact.svelte";
+  import DockSavedToast from "$lib/components/DockSavedToast.svelte";
   import DockSettingsPanel from "$lib/components/DockSettingsPanel.svelte";
+  import { createConverterController } from "$lib/stores/converter.svelte";
   import {
     createMediaController,
     type PreviewMediaMode,
@@ -25,8 +29,13 @@
   let activeTab = $state<DockTabId>("media");
   let previewMode = $state<PreviewMediaMode>("playing");
   let measuredCompactWidth = $state(DEFAULT_COLLAPSED_WIDTH);
+  let browserDragDepth = 0;
+
   const mediaController = createMediaController(isTauriRuntime);
   const preferences = createDockPreferences();
+  const converterController = createConverterController(isTauriRuntime, () => {
+    activeTab = "convert";
+  });
 
   let collapsedWidth = $derived(
     preferences.dynamicWidth
@@ -53,6 +62,7 @@
     let unlistenHover: (() => void) | undefined;
     const stopMedia = mediaController.mount();
     const stopPreferences = preferences.mount();
+    const stopConverter = converterController.mount();
 
     if (isTauriRuntime) {
       listen<boolean>("dock-hover", (event) => {
@@ -65,6 +75,7 @@
     return () => {
       stopMedia();
       stopPreferences();
+      stopConverter();
       unlistenHover?.();
     };
   });
@@ -74,7 +85,7 @@
   }
 
   function handlePointerLeave() {
-    if (!isTauriRuntime) {
+    if (!isTauriRuntime && !converterController.isDraggingOver) {
       expanded = false;
     }
   }
@@ -87,6 +98,47 @@
     previewMode = mode;
     mediaController.setPreviewMode(mode);
   }
+
+  function handleBrowserDragEnter(event: DragEvent) {
+    if (isTauriRuntime) {
+      return;
+    }
+    event.preventDefault();
+    browserDragDepth += 1;
+    expanded = true;
+    converterController.setDraggingOver(true);
+  }
+
+  function handleBrowserDragOver(event: DragEvent) {
+    if (isTauriRuntime) {
+      return;
+    }
+    event.preventDefault();
+  }
+
+  function handleBrowserDragLeave(event: DragEvent) {
+    if (isTauriRuntime) {
+      return;
+    }
+    event.preventDefault();
+    browserDragDepth = Math.max(0, browserDragDepth - 1);
+    if (browserDragDepth === 0) {
+      converterController.setDraggingOver(false);
+    }
+  }
+
+  function handleBrowserDrop(event: DragEvent) {
+    if (isTauriRuntime) {
+      return;
+    }
+    event.preventDefault();
+    browserDragDepth = 0;
+    converterController.setDraggingOver(false);
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      converterController.ingestBrowserFiles(files, false);
+    }
+  }
 </script>
 
 <main class="pointer-events-none grid h-screen w-screen items-start justify-items-center">
@@ -97,6 +149,10 @@
     aria-label="Noku Dock"
     onpointerenter={handlePointerEnter}
     onpointerleave={handlePointerLeave}
+    ondragenter={handleBrowserDragEnter}
+    ondragover={handleBrowserDragOver}
+    ondragleave={handleBrowserDragLeave}
+    ondrop={handleBrowserDrop}
   >
     <svg
       class="dock-shoulder pointer-events-none absolute top-0 right-[calc(100%-0.5px)] block size-[11px] group-data-[expanded=true]:size-[18px]"
@@ -123,7 +179,12 @@
         class:pointer-events-none={expanded}
         aria-hidden={expanded}
       >
-        {#if mediaController.state.active}
+        {#if converterController.savedNotice}
+          <DockSavedCompact
+            text={converterController.savedNotice.compactText}
+            onNaturalWidth={handleCompactWidth}
+          />
+        {:else if mediaController.state.active}
           <DockMediaCompact
             media={mediaController.state}
             currentPositionMs={mediaController.currentPositionMs}
@@ -151,7 +212,7 @@
           }}
         />
 
-        <div class="grid min-h-0 flex-1">
+        <div class="relative grid min-h-0 flex-1">
           <div
             role="tabpanel"
             aria-labelledby="dock-tab-media"
@@ -172,6 +233,30 @@
 
           <div
             role="tabpanel"
+            aria-labelledby="dock-tab-convert"
+            class="[grid-area:1/1] min-h-0"
+            hidden={activeTab !== "convert"}
+          >
+            <DockConvertPanel
+              {isTauriRuntime}
+              status={converterController.status}
+              items={converterController.items}
+              skippedCount={converterController.skippedCount}
+              targetFormat={converterController.targetFormat}
+              quality={converterController.quality}
+              progress={converterController.progress}
+              errorMessage={converterController.errorMessage}
+              onSelectFormat={converterController.setTargetFormat}
+              onChangeQuality={converterController.setQuality}
+              onPickFiles={converterController.pickFiles}
+              onBrowserFiles={converterController.ingestBrowserFiles}
+              onConvert={converterController.convert}
+              onClear={converterController.clearQueue}
+            />
+          </div>
+
+          <div
+            role="tabpanel"
             aria-labelledby="dock-tab-settings"
             class="[grid-area:1/1] min-h-0"
             hidden={activeTab !== "settings"}
@@ -184,6 +269,54 @@
               onChangeDynamicWidth={preferences.setDynamicWidth}
             />
           </div>
+
+          {#if converterController.isDraggingOver}
+            <div class="pointer-events-none absolute inset-0 z-20 flex items-center gap-5 bg-dock-expanded px-6 py-4">
+              <div class="relative flex size-[110px] shrink-0 items-center justify-center">
+                <span class="absolute h-[74px] w-[62px] -translate-x-4 translate-y-0.5 -rotate-[16deg] rounded-lg border border-line-strong bg-dock"></span>
+                <span class="absolute h-[74px] w-[62px] translate-x-4 translate-y-0.5 rotate-[16deg] rounded-lg border border-line-strong bg-dock"></span>
+                <span class="relative flex h-[78px] w-[66px] -translate-y-0.5 items-center justify-center rounded-lg border border-fg bg-surface">
+                  <svg
+                    class="size-7 text-fg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 5v10" />
+                    <path d="m8 11 4 4 4-4" />
+                    <path d="M5 19h14" />
+                  </svg>
+                </span>
+              </div>
+
+              <div class="min-w-0 space-y-1">
+                <p class="truncate text-[16px] leading-tight font-semibold tracking-[-0.015em] text-fg">
+                  Release to convert to {converterController.targetFormat.toUpperCase()}
+                </p>
+                <p class="truncate text-[12px] leading-snug text-fg-muted">
+                  Supports PNG, JPG, WebP, SVG, ICO, TIFF, GIF, BMP, and QOI
+                </p>
+              </div>
+            </div>
+          {/if}
+
+          {#if converterController.savedNotice && !converterController.isDraggingOver}
+            <DockSavedToast
+              notice={converterController.savedNotice}
+              canReveal={isTauriRuntime}
+              onOpenFolder={() =>
+                converterController.revealOutput(
+                  converterController.savedNotice?.primaryOutputPath ?? null
+                )}
+              onDismiss={converterController.dismissSavedNotice}
+              onPause={converterController.pauseSavedNotice}
+              onResume={converterController.resumeSavedNotice}
+            />
+          {/if}
         </div>
       </div>
     </div>

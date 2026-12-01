@@ -289,6 +289,43 @@
     }
   }
 
+  .dock-segmented {
+    position: relative;
+    anchor-scope: --active-dock-segment;
+  }
+
+  .dock-segment[aria-checked="true"] {
+    color: var(--dock-fg);
+    background-color: var(--dock-surface);
+    anchor-name: --active-dock-segment;
+  }
+
+  .dock-segmented::before {
+    content: "";
+    position: absolute;
+    position-anchor: --active-dock-segment;
+    inset-inline-start: calc(anchor(self-start) + 5px);
+    inset-inline-end: calc(anchor(self-end) + 5px);
+    inset-block-end: 2px;
+    border-block-end: 2px solid var(--dock-fg);
+    pointer-events: none;
+    z-index: 1;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: inset 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  @supports not (position-anchor: --active-dock-segment) {
+    .dock-segmented::before {
+      content: none;
+    }
+
+    .dock-segment[aria-checked="true"] {
+      border-block-end: 2px solid currentColor;
+    }
+  }
+
   .eq-bar {
     transform-box: fill-box;
     transform-origin: bottom;
