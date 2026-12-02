@@ -128,10 +128,7 @@ pub fn media_previous(controller: State<'_, MediaController>) -> Result<(), Stri
 }
 
 #[tauri::command]
-pub fn media_seek(
-    controller: State<'_, MediaController>,
-    position_ms: u64,
-) -> Result<(), String> {
+pub fn media_seek(controller: State<'_, MediaController>, position_ms: u64) -> Result<(), String> {
     controller.send_command(MediaCommand::Seek(position_ms))
 }
 
@@ -186,10 +183,7 @@ pub fn normalize_source_app(aumid: &str) -> String {
         return String::from("Media Player");
     }
 
-    let segment = trimmed
-        .rsplit(['\\', '/', '!'])
-        .next()
-        .unwrap_or(trimmed);
+    let segment = trimmed.rsplit(['\\', '/', '!']).next().unwrap_or(trimmed);
     let cleaned = segment
         .strip_suffix(".exe")
         .or_else(|| segment.strip_suffix(".EXE"))
@@ -285,8 +279,8 @@ fn run_worker(
     tx: Sender<WorkerMessage>,
     rx: Receiver<WorkerMessage>,
 ) {
-    use base64::engine::general_purpose::STANDARD;
     use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
     use windows::Foundation::TypedEventHandler;
     use windows::Media::Control::{
         CurrentSessionChangedEventArgs, GlobalSystemMediaTransportControlsSession,
@@ -295,7 +289,7 @@ fn run_worker(
         PlaybackInfoChangedEventArgs, TimelinePropertiesChangedEventArgs,
     };
     use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference, InputStreamOptions};
-    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
     const MAX_THUMBNAIL_BYTES: u32 = 2 * 1024 * 1024;
 
@@ -377,10 +371,10 @@ fn run_worker(
             }
         };
 
-        if let Ok(current) = mgr.GetCurrentSession() {
-            if is_usable(&current).is_some() {
-                return Some(current);
-            }
+        if let Ok(current) = mgr.GetCurrentSession()
+            && is_usable(&current).is_some()
+        {
+            return Some(current);
         }
 
         let sessions = mgr.GetSessions().ok()?;
@@ -753,7 +747,10 @@ mod tests {
             detect_image_mime("", &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
             "image/png"
         );
-        assert_eq!(detect_image_mime("", &[0xFF, 0xD8, 0xFF, 0xE0]), "image/jpeg");
+        assert_eq!(
+            detect_image_mime("", &[0xFF, 0xD8, 0xFF, 0xE0]),
+            "image/jpeg"
+        );
         assert_eq!(
             detect_image_mime("", b"RIFF\x00\x00\x00\x00WEBP"),
             "image/webp"

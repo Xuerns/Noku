@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to Noku are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0](https://github.com/Xuerns/Noku/releases/tag/v0.1.0) (2026-12-02)
+
+### Features
+
+* **dock:** add top-screen utility dock with flush notch and floating capsule styles, adaptive collapsed width, segmented hover layout, menu bar, and Light, Dark, and System themes
+* **media:** add Windows SMTC media playback controls, timeline scrubbing, spinning vinyl artwork, and synced LRC and plain lyrics via LRCLIB
+* **converter:** add local parallel image converter with drag-and-drop, file picker, resize presets, clipboard image copy, and support for PNG, JPG, WebP, AVIF, ICO, SVG, TIFF, GIF, BMP, and QOI
+* **clipboard:** add in-memory clipboard history with filtering by text, rich text, URLs, and images, capture pause control, and quick scratchpad
+* **wallpaper:** add local folder wallpaper library with paginated thumbnails, `Fill`, `Fit`, `Stretch`, and `Center` previews, and Windows Shell wallpaper application
+* **tray:** add Windows System Tray integration, single-instance guard, optional launch at Windows sign-in, and brand assets
+
+### Bug Fixes
+
+* **ui:** prevent text overflow inside dock tab panels

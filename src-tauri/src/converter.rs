@@ -354,7 +354,7 @@ fn decode_svg(path: &Path) -> Result<DynamicImage, String> {
     resvg::render(&tree, transform, &mut pixmap.as_mut());
 
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-    for chunk in pixmap.data().chunks_exact(4) {
+    for chunk in pixmap.data().as_chunks::<4>().0 {
         let a = chunk[3];
         if a == 0 {
             rgba.extend_from_slice(&[0, 0, 0, 0]);
@@ -1160,11 +1160,19 @@ mod tests {
 
     #[test]
     fn rejects_unc_and_network_paths() {
-        assert!(is_unc_or_network_path(Path::new(r"\\attacker\share\img.png")));
-        assert!(is_unc_or_network_path(Path::new(r"\\?\UNC\attacker\share\img.png")));
-        assert!(is_unc_or_network_path(Path::new("//attacker/share/img.png")));
+        assert!(is_unc_or_network_path(Path::new(
+            r"\\attacker\share\img.png"
+        )));
+        assert!(is_unc_or_network_path(Path::new(
+            r"\\?\UNC\attacker\share\img.png"
+        )));
+        assert!(is_unc_or_network_path(Path::new(
+            "//attacker/share/img.png"
+        )));
         assert!(!is_unc_or_network_path(Path::new(r"C:\Users\demo\img.png")));
-        assert!(!is_unc_or_network_path(Path::new(r"\\?\C:\Users\demo\img.png")));
+        assert!(!is_unc_or_network_path(Path::new(
+            r"\\?\C:\Users\demo\img.png"
+        )));
     }
 
     #[test]

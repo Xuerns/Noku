@@ -26,19 +26,19 @@ impl TrayState {
     }
 
     pub fn sync_visibility_label(&self, visible: bool) {
-        if let Ok(guard) = self.toggle_item.lock() {
-            if let Some(item) = guard.as_ref() {
-                let label = if visible { "Hide Dock" } else { "Show Dock" };
-                let _ = item.set_text(label);
-            }
+        if let Ok(guard) = self.toggle_item.lock()
+            && let Some(item) = guard.as_ref()
+        {
+            let label = if visible { "Hide Dock" } else { "Show Dock" };
+            let _ = item.set_text(label);
         }
     }
 
     pub fn sync_autostart_checked(&self, enabled: bool) {
-        if let Ok(guard) = self.autostart_item.lock() {
-            if let Some(item) = guard.as_ref() {
-                let _ = item.set_checked(enabled);
-            }
+        if let Ok(guard) = self.autostart_item.lock()
+            && let Some(item) = guard.as_ref()
+        {
+            let _ = item.set_checked(enabled);
         }
     }
 }
@@ -74,7 +74,9 @@ fn write_autostart_state(app: &AppHandle, enabled: bool) -> Result<bool, String>
 
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn write_autostart_state(_app: &AppHandle, _enabled: bool) -> Result<bool, String> {
-    Err(String::from("Launch at startup is only available on desktop"))
+    Err(String::from(
+        "Launch at startup is only available on desktop",
+    ))
 }
 
 fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<bool, String> {

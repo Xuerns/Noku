@@ -207,10 +207,10 @@ fn record_to_response(record: LrcLibRecord) -> LyricsResponse {
 }
 
 async fn read_bounded_bytes(response: reqwest::Response) -> Result<Vec<u8>, String> {
-    if let Some(len) = response.content_length() {
-        if len as usize > MAX_RESPONSE_BYTES {
-            return Err(String::from("Lyrics response exceeded size limit"));
-        }
+    if let Some(len) = response.content_length()
+        && len as usize > MAX_RESPONSE_BYTES
+    {
+        return Err(String::from("Lyrics response exceeded size limit"));
     }
     let bytes = response
         .bytes()
@@ -235,7 +235,12 @@ async fn fetch_exact_record(client: &Client, query: &LyricsQuery) -> Option<LrcL
         params.push(("duration", (query.duration_ms / 1000).to_string()));
     }
 
-    let response = client.get(LRCLIB_GET_URL).query(&params).send().await.ok()?;
+    let response = client
+        .get(LRCLIB_GET_URL)
+        .query(&params)
+        .send()
+        .await
+        .ok()?;
     if !response.status().is_success() {
         return None;
     }
@@ -264,8 +269,14 @@ async fn fetch_search_record(client: &Client, query: &LyricsQuery) -> Option<Lrc
 
     let target_sec = (query.duration_ms as f64) / 1000.0;
     candidates.into_iter().min_by(|a, b| {
-        let a_synced = a.synced_lyrics.as_ref().is_some_and(|s| !s.trim().is_empty());
-        let b_synced = b.synced_lyrics.as_ref().is_some_and(|s| !s.trim().is_empty());
+        let a_synced = a
+            .synced_lyrics
+            .as_ref()
+            .is_some_and(|s| !s.trim().is_empty());
+        let b_synced = b
+            .synced_lyrics
+            .as_ref()
+            .is_some_and(|s| !s.trim().is_empty());
         let synced_ord = b_synced.cmp(&a_synced);
         if synced_ord != std::cmp::Ordering::Equal {
             return synced_ord;

@@ -423,13 +423,11 @@ fn scan_directory(dir: &Path, sort: WallpaperSort) -> Result<Vec<ScannedEntry>, 
 
     match sort {
         WallpaperSort::Newest => entries.sort_by(|a, b| {
-            b.modified_ms
-                .cmp(&a.modified_ms)
-                .then_with(|| {
-                    a.file_name
-                        .to_ascii_lowercase()
-                        .cmp(&b.file_name.to_ascii_lowercase())
-                })
+            b.modified_ms.cmp(&a.modified_ms).then_with(|| {
+                a.file_name
+                    .to_ascii_lowercase()
+                    .cmp(&b.file_name.to_ascii_lowercase())
+            })
         }),
         WallpaperSort::Name => entries.sort_by(|a, b| {
             a.file_name
@@ -543,22 +541,22 @@ fn prepare_apply_path(app: &AppHandle, source: &Path) -> Result<(PathBuf, Option
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use super::{strip_verbatim_prefix, WallpaperFitMode};
+    use super::{WallpaperFitMode, strip_verbatim_prefix};
     use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
-    use windows::core::{HSTRING, PCWSTR};
     use windows::Win32::System::Com::{
-        CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_APARTMENTTHREADED,
+        CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
     };
     use windows::Win32::UI::Shell::{
-        DesktopWallpaper, IDesktopWallpaper, DESKTOP_WALLPAPER_POSITION, DWPOS_CENTER, DWPOS_FILL,
-        DWPOS_FIT, DWPOS_STRETCH,
+        DESKTOP_WALLPAPER_POSITION, DWPOS_CENTER, DWPOS_FILL, DWPOS_FIT, DWPOS_STRETCH,
+        DesktopWallpaper, IDesktopWallpaper,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        SystemParametersInfoW, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SPI_GETDESKWALLPAPER,
-        SPI_SETDESKWALLPAPER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+        SPI_GETDESKWALLPAPER, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE,
+        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
     };
+    use windows::core::{HSTRING, PCWSTR};
 
     struct ComGuard {
         should_uninit: bool,
@@ -682,15 +680,14 @@ fn resolve_active_display_path(
     if let (Some(transcoded), Some(source)) = (
         config.transcoded_output_path.as_deref(),
         config.active_source_path.as_deref(),
-    ) {
-        if normalize_path_key(Path::new(transcoded)) == os_key {
-            let source_key = normalize_path_key(Path::new(source));
-            if let Some(matched) = entries
-                .iter()
-                .find(|entry| normalize_path_key(&entry.path) == source_key)
-            {
-                return Some(matched.display_path.clone());
-            }
+    ) && normalize_path_key(Path::new(transcoded)) == os_key
+    {
+        let source_key = normalize_path_key(Path::new(source));
+        if let Some(matched) = entries
+            .iter()
+            .find(|entry| normalize_path_key(&entry.path) == source_key)
+        {
+            return Some(matched.display_path.clone());
         }
     }
 
@@ -750,15 +747,16 @@ fn build_page_response(
     }
 
     if !missing.is_empty() {
-        let computed: Vec<(usize, CacheKey, Option<CachedRender>)> = wallpaper_pool().install(|| {
-            missing
-                .into_par_iter()
-                .map(|(idx, entry, key)| {
-                    let result = render_thumbnail(&entry.path).ok();
-                    (idx, key, result)
-                })
-                .collect()
-        });
+        let computed: Vec<(usize, CacheKey, Option<CachedRender>)> =
+            wallpaper_pool().install(|| {
+                missing
+                    .into_par_iter()
+                    .map(|(idx, entry, key)| {
+                        let result = render_thumbnail(&entry.path).ok();
+                        (idx, key, result)
+                    })
+                    .collect()
+            });
 
         for (idx, key, maybe_render) in computed {
             if let Some(render) = maybe_render {
@@ -843,7 +841,13 @@ pub async fn pick_wallpaper_directory(
     let resolved_sort = sort.unwrap_or_default();
     let cloned_manager = manager.inner().clone();
     let response = tauri::async_runtime::spawn_blocking(move || {
-        build_page_response(&cloned_manager, &next_config, 1, resolved_size, resolved_sort)
+        build_page_response(
+            &cloned_manager,
+            &next_config,
+            1,
+            resolved_size,
+            resolved_sort,
+        )
     })
     .await
     .map_err(|err| format!("Wallpaper scan task failed: {err}"))??;

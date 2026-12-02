@@ -141,7 +141,8 @@ impl ClipboardHistory {
         let Some(pending) = &self.pending_self_write else {
             return false;
         };
-        if now.duration_since(pending.recorded_at) > Duration::from_millis(SELF_WRITE_ECHO_WINDOW_MS)
+        if now.duration_since(pending.recorded_at)
+            > Duration::from_millis(SELF_WRITE_ECHO_WINDOW_MS)
         {
             self.pending_self_write = None;
             return false;
@@ -301,7 +302,12 @@ impl ClipboardHistory {
         true
     }
 
-    fn prepare_copy(&mut self, id: u64, plain_text: bool, copied_at_ms: u64) -> Option<(CopyPayload, u64)> {
+    fn prepare_copy(
+        &mut self,
+        id: u64,
+        plain_text: bool,
+        copied_at_ms: u64,
+    ) -> Option<(CopyPayload, u64)> {
         let pos = self.entries.iter().position(|entry| entry.id == id)?;
         let mut entry = self.entries.remove(pos)?;
         entry.copied_at_ms = copied_at_ms;
@@ -667,9 +673,7 @@ pub fn build_single_line_preview(text: &str, max_chars: usize) -> String {
 }
 
 pub fn extract_http_url_host(candidate: &str) -> Option<String> {
-    if candidate.is_empty()
-        || candidate.len() > 2048
-        || candidate.chars().any(char::is_whitespace)
+    if candidate.is_empty() || candidate.len() > 2048 || candidate.chars().any(char::is_whitespace)
     {
         return None;
     }
@@ -782,11 +786,8 @@ fn encode_clipboard_image(
     }
 
     let mut png_bytes = Vec::new();
-    let encoder = PngEncoder::new_with_quality(
-        &mut png_bytes,
-        CompressionType::Fast,
-        PngFilterType::Sub,
-    );
+    let encoder =
+        PngEncoder::new_with_quality(&mut png_bytes, CompressionType::Fast, PngFilterType::Sub);
     encoder
         .write_image(&rgba_bytes, width, height, ExtendedColorType::Rgba8)
         .ok()?;
@@ -801,11 +802,8 @@ fn encode_clipboard_image(
         .to_rgba8();
 
     let mut thumb_png = Vec::new();
-    let thumb_encoder = PngEncoder::new_with_quality(
-        &mut thumb_png,
-        CompressionType::Fast,
-        PngFilterType::Sub,
-    );
+    let thumb_encoder =
+        PngEncoder::new_with_quality(&mut thumb_png, CompressionType::Fast, PngFilterType::Sub);
     thumb_encoder
         .write_image(
             thumb.as_raw(),
@@ -815,7 +813,10 @@ fn encode_clipboard_image(
         )
         .ok()?;
 
-    let thumbnail = format!("data:image/png;base64,{}", BASE64_STANDARD.encode(&thumb_png));
+    let thumbnail = format!(
+        "data:image/png;base64,{}",
+        BASE64_STANDARD.encode(&thumb_png)
+    );
     Some((png_bytes, thumbnail))
 }
 
@@ -901,11 +902,7 @@ fn now_unix_ms() -> u64 {
 }
 
 #[cfg(windows)]
-fn run_watcher(
-    app: AppHandle,
-    history: Arc<Mutex<ClipboardHistory>>,
-    paused: Arc<AtomicBool>,
-) {
+fn run_watcher(app: AppHandle, history: Arc<Mutex<ClipboardHistory>>, paused: Arc<AtomicBool>) {
     use std::cell::Cell;
     use std::ffi::c_void;
     use windows::Win32::Foundation::{HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
@@ -1160,11 +1157,7 @@ fn run_watcher(
 }
 
 #[cfg(not(windows))]
-fn run_watcher(
-    app: AppHandle,
-    history: Arc<Mutex<ClipboardHistory>>,
-    paused: Arc<AtomicBool>,
-) {
+fn run_watcher(app: AppHandle, history: Arc<Mutex<ClipboardHistory>>, paused: Arc<AtomicBool>) {
     let mut last_hash: Option<u64> = None;
 
     loop {
@@ -1200,8 +1193,7 @@ fn run_watcher(
         }
 
         if let Ok(img) = clipboard.get_image()
-            && let (Ok(width), Ok(height)) =
-                (u32::try_from(img.width), u32::try_from(img.height))
+            && let (Ok(width), Ok(height)) = (u32::try_from(img.width), u32::try_from(img.height))
         {
             let rgba = img.bytes.into_owned();
             let hash = hash_typed_bytes(3u8, &rgba);
@@ -1291,8 +1283,7 @@ mod tests {
         let fragment = "<b>Hello Rust</b>";
         let prefix = "<html><body><!--StartFragment-->";
         let suffix = "<!--EndFragment--></body></html>";
-        let header_placeholder =
-            "Version:0.9\r\nStartHTML:00000000\r\nEndHTML:00000000\r\nStartFragment:00000000\r\nEndFragment:00000000\r\n";
+        let header_placeholder = "Version:0.9\r\nStartHTML:00000000\r\nEndHTML:00000000\r\nStartFragment:00000000\r\nEndFragment:00000000\r\n";
         let start_html = header_placeholder.len();
         let start_frag = start_html + prefix.len();
         let end_frag = start_frag + fragment.len();
@@ -1305,7 +1296,10 @@ mod tests {
             extract_cf_html_fragment(raw.as_bytes()),
             Some(String::from("<b>Hello Rust</b>"))
         );
-        assert_eq!(extract_cf_html_fragment(b"plain text without headers"), None);
+        assert_eq!(
+            extract_cf_html_fragment(b"plain text without headers"),
+            None
+        );
         assert_eq!(
             extract_cf_html_fragment(b"StartFragment:999\r\nEndFragment:1000\r\nshort"),
             None
@@ -1316,10 +1310,22 @@ mod tests {
     fn evicts_oldest_images_when_byte_budget_exceeded() {
         let mut history = ClipboardHistory::new(20, 100);
         let first = history
-            .push_encoded_image(vec![1; 60], 10, 10, String::from("data:image/png;base64,a"), 1)
+            .push_encoded_image(
+                vec![1; 60],
+                10,
+                10,
+                String::from("data:image/png;base64,a"),
+                1,
+            )
             .unwrap();
         let second = history
-            .push_encoded_image(vec![2; 60], 20, 20, String::from("data:image/png;base64,b"), 2)
+            .push_encoded_image(
+                vec![2; 60],
+                20,
+                20,
+                String::from("data:image/png;base64,b"),
+                2,
+            )
             .unwrap();
 
         let summaries = history.summaries();

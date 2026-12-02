@@ -6,8 +6,8 @@ mod tray;
 mod wallpaper;
 
 use serde::Deserialize;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::{
     AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent,
@@ -427,12 +427,9 @@ pub fn run() {
                     let is_dragging = watch_dragging.load(Ordering::Relaxed);
                     let has_toast = watch_toast.load(Ordering::Relaxed);
                     let dock_style = DockStyle::from_u8(watch_style.load(Ordering::Relaxed));
-                    let collapsed_w =
-                        f64::from_bits(watch_collapsed_width.load(Ordering::Relaxed));
-                    let expanded_w =
-                        f64::from_bits(watch_expanded_width.load(Ordering::Relaxed));
-                    let expanded_h =
-                        f64::from_bits(watch_expanded_height.load(Ordering::Relaxed));
+                    let collapsed_w = f64::from_bits(watch_collapsed_width.load(Ordering::Relaxed));
+                    let expanded_w = f64::from_bits(watch_expanded_width.load(Ordering::Relaxed));
+                    let expanded_h = f64::from_bits(watch_expanded_height.load(Ordering::Relaxed));
 
                     let (hit_w, hit_y, hit_h) = dock_style.hit_bounds(
                         collapsed_w,
