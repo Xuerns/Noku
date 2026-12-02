@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
+  import DockClipboardPanel from "$lib/components/DockClipboardPanel.svelte";
   import DockClockCompact from "$lib/components/DockClockCompact.svelte";
   import DockConvertPanel from "$lib/components/DockConvertPanel.svelte";
   import DockMediaCompact from "$lib/components/DockMediaCompact.svelte";
@@ -10,6 +11,7 @@
   import DockSavedCompact from "$lib/components/DockSavedCompact.svelte";
   import DockSavedToast from "$lib/components/DockSavedToast.svelte";
   import DockSettingsPanel from "$lib/components/DockSettingsPanel.svelte";
+  import { createClipboardController } from "$lib/stores/clipboard.svelte";
   import { createConverterController } from "$lib/stores/converter.svelte";
   import { createLyricsController } from "$lib/stores/lyrics.svelte";
   import {
@@ -38,6 +40,12 @@
   const converterController = createConverterController(isTauriRuntime, () => {
     activeTab = "convert";
   });
+  const clipboardController = createClipboardController(isTauriRuntime);
+
+  let dockPinned = $derived(
+    converterController.needsPin ||
+      (activeTab === "clipboard" && clipboardController.needsPin)
+  );
 
   let activeLyricLine = $derived(
     lyricsController.showLyrics
@@ -48,6 +56,14 @@
   let activeLyricIndex = $derived(
     lyricsController.activeLineIndex(mediaController.currentPositionMs)
   );
+
+  $effect(() => {
+    const pinned = dockPinned;
+    if (!isTauriRuntime) {
+      return;
+    }
+    invoke("set_dock_pinned", { pinned }).catch(() => {});
+  });
 
   $effect(() => {
     const visible = Boolean(
@@ -89,6 +105,7 @@
     const stopMedia = mediaController.mount();
     const stopPreferences = preferences.mount();
     const stopConverter = converterController.mount();
+    const stopClipboard = clipboardController.mount();
 
     if (isTauriRuntime) {
       listen<boolean>("dock-hover", (event) => {
@@ -102,7 +119,11 @@
       stopMedia();
       stopPreferences();
       stopConverter();
+      stopClipboard();
       unlistenHover?.();
+      if (isTauriRuntime) {
+        invoke("set_dock_pinned", { pinned: false }).catch(() => {});
+      }
     };
   });
 
@@ -111,7 +132,7 @@
   }
 
   function handlePointerLeave() {
-    if (!isTauriRuntime && !converterController.isDraggingOver) {
+    if (!isTauriRuntime && !converterController.isDraggingOver && !dockPinned) {
       expanded = false;
     }
   }
@@ -239,11 +260,11 @@
           }}
         />
 
-        <div class="relative grid min-h-0 flex-1">
+        <div class="relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
           <div
             role="tabpanel"
             aria-labelledby="dock-tab-media"
-            class="[grid-area:1/1] min-h-0"
+            class="[grid-area:1/1] min-h-0 min-w-0 overflow-hidden"
             hidden={activeTab !== "media"}
           >
             <DockMediaExpanded
@@ -266,7 +287,7 @@
           <div
             role="tabpanel"
             aria-labelledby="dock-tab-convert"
-            class="[grid-area:1/1] min-h-0"
+            class="[grid-area:1/1] min-h-0 min-w-0 overflow-hidden"
             hidden={activeTab !== "convert"}
           >
             <DockConvertPanel
@@ -291,8 +312,42 @@
 
           <div
             role="tabpanel"
+            aria-labelledby="dock-tab-clipboard"
+            class="[grid-area:1/1] min-h-0 min-w-0 overflow-hidden"
+            hidden={activeTab !== "clipboard"}
+          >
+            <DockClipboardPanel
+              items={clipboardController.items}
+              filteredItems={clipboardController.filteredItems}
+              totalCount={clipboardController.items.length}
+              capacity={clipboardController.capacity}
+              paused={clipboardController.paused}
+              filter={clipboardController.filter}
+              copiedItemId={clipboardController.copiedItemId}
+              copiedPlain={clipboardController.copiedPlain}
+              scratchpadOpen={clipboardController.scratchpadOpen}
+              scratchpadText={clipboardController.scratchpadText}
+              scratchpadCopied={clipboardController.scratchpadCopied}
+              nowMs={clipboardController.nowMs}
+              errorMessage={clipboardController.errorMessage}
+              onSelectFilter={clipboardController.setFilter}
+              onCopyItem={clipboardController.copyItem}
+              onRemoveItem={clipboardController.removeItem}
+              onClearHistory={clipboardController.clearHistory}
+              onTogglePaused={clipboardController.togglePaused}
+              onOpenUrl={clipboardController.openUrl}
+              onToggleScratchpad={clipboardController.toggleScratchpad}
+              onScratchpadInput={clipboardController.setScratchpadText}
+              onScratchpadFocusChange={clipboardController.setScratchpadFocused}
+              onCopyScratchpad={clipboardController.copyScratchpad}
+              onClearScratchpad={clipboardController.clearScratchpad}
+            />
+          </div>
+
+          <div
+            role="tabpanel"
             aria-labelledby="dock-tab-settings"
-            class="[grid-area:1/1] min-h-0"
+            class="[grid-area:1/1] min-h-0 min-w-0 overflow-hidden"
             hidden={activeTab !== "settings"}
           >
             <DockSettingsPanel

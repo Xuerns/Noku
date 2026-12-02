@@ -118,15 +118,7 @@ export function createConverterController(
   let noticePaused = false;
   let noticeStartedAt = 0;
   let noticeRemainingMs = TOAST_DURATION_MS;
-  let dialogOpen = false;
-
-  function syncPinnedState() {
-    if (!isTauriRuntime) {
-      return;
-    }
-    const pinned = status === "converting" || status === "inspecting" || dialogOpen;
-    invoke("set_dock_pinned", { pinned }).catch(() => {});
-  }
+  let dialogOpen = $state(false);
 
   function clearNoticeTimer() {
     if (noticeTimer !== undefined) {
@@ -227,7 +219,6 @@ export function createConverterController(
     }
     errorMessage = null;
     status = "inspecting";
-    syncPinnedState();
 
     try {
       const result = await invoke<InspectResult>("inspect_images", { paths });
@@ -245,8 +236,6 @@ export function createConverterController(
       status = items.length > 0 ? "ready" : "idle";
       errorMessage =
         err instanceof Error ? err.message : "Failed to inspect dropped files";
-    } finally {
-      syncPinnedState();
     }
   }
 
@@ -317,7 +306,6 @@ export function createConverterController(
       return;
     }
     dialogOpen = true;
-    syncPinnedState();
     try {
       const paths = await invoke<string[]>("pick_image_files");
       if (paths.length === 0) {
@@ -329,7 +317,6 @@ export function createConverterController(
         err instanceof Error ? err.message : "Failed to open file dialog";
     } finally {
       dialogOpen = false;
-      syncPinnedState();
     }
   }
 
@@ -345,7 +332,6 @@ export function createConverterController(
       total: items.length,
       currentFile: items[0]?.fileName ?? "",
     };
-    syncPinnedState();
 
     if (!isTauriRuntime) {
       const total = items.length;
@@ -419,7 +405,6 @@ export function createConverterController(
         err instanceof Error ? err.message : "Image conversion failed";
     } finally {
       status = items.length > 0 ? "ready" : "idle";
-      syncPinnedState();
     }
   }
 
@@ -523,13 +508,13 @@ export function createConverterController(
       for (const unlisten of unlisteners) {
         unlisten();
       }
-      if (isTauriRuntime) {
-        invoke("set_dock_pinned", { pinned: false }).catch(() => {});
-      }
     };
   }
 
   return {
+    get needsPin() {
+      return status === "converting" || status === "inspecting" || dialogOpen;
+    },
     get isDraggingOver() {
       return isDraggingOver;
     },

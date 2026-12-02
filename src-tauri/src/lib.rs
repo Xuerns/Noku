@@ -1,3 +1,4 @@
+mod clipboard;
 mod converter;
 mod lyrics;
 mod media;
@@ -110,6 +111,7 @@ pub fn run() {
         .manage(media::MediaController::new())
         .manage(lyrics::LyricsCache::new())
         .manage(converter::ConverterAccessState::new())
+        .manage(clipboard::ClipboardManager::new())
         .invoke_handler(tauri::generate_handler![
             set_collapsed_width,
             set_dock_pinned,
@@ -125,11 +127,21 @@ pub fn run() {
             converter::inspect_images,
             converter::convert_images,
             converter::reveal_converted_file,
-            converter::copy_converted_image
+            converter::copy_converted_image,
+            clipboard::get_clipboard_state,
+            clipboard::copy_clipboard_item,
+            clipboard::copy_scratchpad_text,
+            clipboard::remove_clipboard_item,
+            clipboard::clear_clipboard_history,
+            clipboard::set_clipboard_paused,
+            clipboard::open_clipboard_url
         ])
         .setup(move |app| {
             let controller = app.state::<media::MediaController>();
             controller.start(app.handle().clone());
+
+            let clipboard_manager = app.state::<clipboard::ClipboardManager>();
+            clipboard_manager.start(app.handle().clone());
 
             let Some(window) = app.get_webview_window("main") else {
                 return Ok(());

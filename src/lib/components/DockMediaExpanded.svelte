@@ -126,8 +126,11 @@
 
   <div class="flex h-[110px] min-w-0 flex-1 flex-col justify-between">
     {#if showLyrics}
-      <div class="flex items-center justify-between gap-3">
-        <p class="truncate text-[12px] leading-none font-medium text-fg-muted">
+      <div class="flex min-w-0 items-center justify-between gap-3">
+        <p
+          class="min-w-0 flex-1 truncate text-[12px] leading-none font-medium text-fg-muted"
+          title={`${displayTitle}${media.active && media.artist ? ` · ${media.artist}` : ""}`}
+        >
           {displayTitle}{media.active && media.artist ? ` · ${media.artist}` : ""}
         </p>
 
@@ -268,12 +271,13 @@
         </span>
       </div>
     {:else}
-      <div class="flex items-start justify-between gap-4">
-        <div class="min-w-0 space-y-0.5">
+      <div class="flex min-w-0 items-start justify-between gap-4">
+        <div class="min-w-0 flex-1 space-y-0.5">
           <h2
             class={`truncate text-[16px] leading-tight font-semibold tracking-[-0.015em] transition-colors duration-200 ${
               media.active && media.isPlaying ? "text-fg" : "text-fg-muted"
             }`}
+            title={displayTitle}
           >
             {displayTitle}
           </h2>
@@ -281,6 +285,7 @@
             class={`truncate text-[12px] leading-snug transition-colors duration-200 ${
               media.active ? "text-fg-muted" : "text-fg-subtle"
             }`}
+            title={displaySubtitle}
           >
             {displaySubtitle}
           </p>

@@ -374,6 +374,26 @@
     }
   }
 
+  .dock-scroll {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--dock-border-strong) transparent;
+
+    &::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border-radius: 2px;
+      background-color: var(--dock-border-strong);
+    }
+  }
+
   .toast-timer-bar {
     transform-origin: left center;
     animation: toast-countdown var(--toast-duration, 5000ms) linear forwards;
