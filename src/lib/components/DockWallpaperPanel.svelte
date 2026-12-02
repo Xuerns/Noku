@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MASCOT } from "$lib/assets/mascot";
   import {
     formatWallpaperDimensions,
     formatWallpaperSize,
@@ -195,9 +196,17 @@
       {/if}
 
       {#if errorMessage}
-        <span class="truncate text-[11px] text-fg-muted" role="status">
-          {errorMessage}
-        </span>
+        <div class="flex min-w-0 items-center gap-1.5" role="status">
+          <img
+            src={MASCOT.angry}
+            alt="Noku annoyed by wallpaper error"
+            class="size-6 shrink-0 select-none object-contain"
+            draggable="false"
+          />
+          <span class="truncate text-[11px] text-fg-muted">
+            {errorMessage}
+          </span>
+        </div>
       {:else if statusMessage}
         <span class="truncate font-mono text-[10.5px] text-fg-muted" role="status">
           {statusMessage}
@@ -233,22 +242,13 @@
 
   <div class="min-h-0 flex-1">
     {#if !hasDirectory}
-      <div class="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-line bg-surface-subtle px-6 text-center">
-        <svg
-          class="size-8 text-fg-muted"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <rect x="3" y="4" width="18" height="14" rx="2" />
-          <circle cx="8.5" cy="9.5" r="1.5" />
-          <path d="m21 15-4.5-4.5L7 18" />
-          <path d="M8 21h8" />
-        </svg>
+      <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+        <img
+          src={MASCOT["peek-wall"]}
+          alt="Noku peeking from behind a wall"
+          class="size-[92px] select-none object-contain"
+          draggable="false"
+        />
 
         <div class="space-y-1">
           <h2 class="text-[14px] leading-tight font-semibold tracking-[-0.01em] text-fg">
@@ -268,7 +268,14 @@
         </button>
       </div>
     {:else if !hasItems && !loading}
-      <div class="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-line bg-surface-subtle px-6 text-center">
+      <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+        <img
+          src={MASCOT.confused}
+          alt="Noku looking confused"
+          class="size-[84px] select-none object-contain"
+          draggable="false"
+        />
+
         <div class="space-y-1">
           <h2 class="text-[13.5px] leading-tight font-semibold text-fg">
             No wallpapers found in {directoryName}

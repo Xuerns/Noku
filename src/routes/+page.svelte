@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
+  import { MASCOT } from "$lib/assets/mascot";
   import DockClipboardPanel from "$lib/components/DockClipboardPanel.svelte";
   import DockClockCompact from "$lib/components/DockClockCompact.svelte";
   import DockConvertPanel from "$lib/components/DockConvertPanel.svelte";
@@ -12,6 +13,7 @@
   import DockSavedToast from "$lib/components/DockSavedToast.svelte";
   import DockSettingsPanel from "$lib/components/DockSettingsPanel.svelte";
   import DockWallpaperPanel from "$lib/components/DockWallpaperPanel.svelte";
+  import DockWelcomePanel from "$lib/components/DockWelcomePanel.svelte";
   import { createClipboardController } from "$lib/stores/clipboard.svelte";
   import { createConverterController } from "$lib/stores/converter.svelte";
   import { createLyricsController } from "$lib/stores/lyrics.svelte";
@@ -20,8 +22,14 @@
     type PreviewMediaMode,
   } from "$lib/stores/media.svelte";
   import { createDockPreferences } from "$lib/stores/preferences.svelte";
+  import { createPowerController } from "$lib/stores/power.svelte";
   import { createWallpaperController } from "$lib/stores/wallpaper.svelte";
-  import { getDockExpandedDimensions, type DockTabId } from "$lib/types/dock";
+  import { createWelcomeController } from "$lib/stores/welcome.svelte";
+  import {
+    getDockExpandedDimensions,
+    getWelcomeExpandedDimensions,
+    type DockTabId,
+  } from "$lib/types/dock";
 
   const DEFAULT_COLLAPSED_WIDTH = 340;
   const MIN_DYNAMIC_WIDTH = 104;
@@ -44,9 +52,14 @@
   });
   const clipboardController = createClipboardController(isTauriRuntime);
   const wallpaperController = createWallpaperController(isTauriRuntime);
+  const powerController = createPowerController(isTauriRuntime);
+  const welcomeController = createWelcomeController(isTauriRuntime, () => {
+    expanded = true;
+  });
 
   let dockPinned = $derived(
-    converterController.needsPin ||
+    welcomeController.active ||
+      converterController.needsPin ||
       wallpaperController.needsPin ||
       (activeTab === "clipboard" && clipboardController.needsPin)
   );
@@ -95,7 +108,13 @@
   let isCapsule = $derived(preferences.dockStyle === "capsule");
 
   let expandedDimensions = $derived(
-    getDockExpandedDimensions(activeTab, preferences.dockStyle)
+    welcomeController.active
+      ? getWelcomeExpandedDimensions(preferences.dockStyle)
+      : getDockExpandedDimensions(activeTab, preferences.dockStyle)
+  );
+
+  let welcomeMascot = $derived(
+    welcomeController.expressionFor(preferences.autostart)
   );
 
   $effect(() => {
@@ -140,6 +159,8 @@
     const stopConverter = converterController.mount();
     const stopClipboard = clipboardController.mount();
     const stopWallpaper = wallpaperController.mount();
+    const stopPower = powerController.mount();
+    const stopWelcome = welcomeController.mount();
 
     if (isTauriRuntime) {
       listen<boolean>("dock-hover", (event) => {
@@ -149,6 +170,9 @@
       });
 
       listen<DockTabId>("dock-open-tab", (event) => {
+        if (welcomeController.active) {
+          welcomeController.complete();
+        }
         activeTab = event.payload;
       }).then((unlisten) => {
         unlistenOpenTab = unlisten;
@@ -161,6 +185,8 @@
       stopConverter();
       stopClipboard();
       stopWallpaper();
+      stopPower();
+      stopWelcome();
       unlistenHover?.();
       unlistenOpenTab?.();
       if (isTauriRuntime) {
@@ -186,6 +212,14 @@
   function selectPreviewMode(mode: PreviewMediaMode) {
     previewMode = mode;
     mediaController.setPreviewMode(mode);
+  }
+
+  function openGithubRepo() {
+    if (isTauriRuntime) {
+      invoke("open_github_repo").catch(() => {});
+      return;
+    }
+    window.open("https://github.com/Xuerns/Noku", "_blank", "noopener,noreferrer");
   }
 
   function handleBrowserDragEnter(event: DragEvent) {
@@ -292,13 +326,17 @@
             onNaturalWidth={handleCompactWidth}
           />
         {:else}
-          <DockClockCompact onNaturalWidth={handleCompactWidth} />
+          <DockClockCompact
+            lowBattery={powerController.isLow}
+            batteryPercent={powerController.percent}
+            onNaturalWidth={handleCompactWidth}
+          />
         {/if}
       </div>
 
       <div
         class={`dock-panel absolute inset-0 flex flex-col ${
-          isCapsule ? "gap-[6px] p-[7px]" : ""
+          isCapsule && !welcomeController.active ? "gap-[6px] p-[7px]" : ""
         }`}
         class:opacity-100={expanded}
         class:translate-y-0={expanded}
@@ -308,21 +346,47 @@
         class:pointer-events-none={!expanded}
         aria-hidden={!expanded}
       >
-        <DockMenuBar
-          {activeTab}
-          dockStyle={preferences.dockStyle}
-          onSelect={(tab) => {
-            activeTab = tab;
-          }}
-        />
+        {#if welcomeController.active}
+          <DockWelcomePanel
+            step={welcomeController.step}
+            totalSteps={welcomeController.totalSteps}
+            mascot={welcomeMascot}
+            dockStyle={preferences.dockStyle}
+            theme={preferences.theme}
+            systemScheme={preferences.systemScheme}
+            autostart={preferences.autostart}
+            autostartPending={preferences.autostartPending}
+            autostartError={preferences.autostartError}
+            onSelectDockStyle={(style) => {
+              preferences.setDockStyle(style);
+              welcomeController.markStyleInteracted();
+            }}
+            onSelectTheme={(mode) => {
+              preferences.setTheme(mode);
+              welcomeController.markStyleInteracted();
+            }}
+            onChangeAutostart={preferences.setAutostart}
+            onNext={welcomeController.next}
+            onPrevious={welcomeController.previous}
+            onSkip={welcomeController.complete}
+            onFinish={welcomeController.complete}
+          />
+        {:else}
+          <DockMenuBar
+            {activeTab}
+            dockStyle={preferences.dockStyle}
+            onSelect={(tab) => {
+              activeTab = tab;
+            }}
+          />
 
-        <div
-          class={`relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] ${
-            isCapsule
-              ? "overflow-hidden rounded-xl border border-line bg-dock-expanded"
-              : ""
-          }`}
-        >
+          <div
+            class={`relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] ${
+              isCapsule
+                ? "overflow-hidden rounded-xl border border-line bg-dock-expanded"
+                : ""
+            }`}
+          >
           <div
             role="tabpanel"
             aria-labelledby="dock-tab-media"
@@ -362,6 +426,7 @@
               resizePreset={converterController.resizePreset}
               progress={converterController.progress}
               errorMessage={converterController.errorMessage}
+              errorKind={converterController.errorKind}
               onSelectFormat={converterController.setTargetFormat}
               onChangeQuality={converterController.setQuality}
               onSelectResize={converterController.setResizePreset}
@@ -460,30 +525,20 @@
               onChangeDynamicWidth={preferences.setDynamicWidth}
               onSelectDockStyle={preferences.setDockStyle}
               onChangeAutostart={preferences.setAutostart}
+              onReplayWelcome={welcomeController.replay}
+              onOpenGithub={openGithubRepo}
             />
           </div>
 
           {#if converterController.isDraggingOver}
             <div class="pointer-events-none absolute inset-0 z-20 flex items-center gap-5 bg-dock-expanded px-6 py-4">
-              <div class="relative flex size-[110px] shrink-0 items-center justify-center">
-                <span class="absolute h-[74px] w-[62px] -translate-x-4 translate-y-0.5 -rotate-[16deg] rounded-lg border border-line-strong bg-dock"></span>
-                <span class="absolute h-[74px] w-[62px] translate-x-4 translate-y-0.5 rotate-[16deg] rounded-lg border border-line-strong bg-dock"></span>
-                <span class="relative flex h-[78px] w-[66px] -translate-y-0.5 items-center justify-center rounded-lg border border-fg bg-surface">
-                  <svg
-                    class="size-7 text-fg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M12 5v10" />
-                    <path d="m8 11 4 4 4-4" />
-                    <path d="M5 19h14" />
-                  </svg>
-                </span>
+              <div class="flex size-[110px] shrink-0 items-center justify-center">
+                <img
+                  src={MASCOT.surprised}
+                  alt="Noku surprised by dropped files"
+                  class="size-[104px] select-none object-contain"
+                  draggable="false"
+                />
               </div>
 
               <div class="min-w-0 space-y-1">
@@ -496,7 +551,8 @@
               </div>
             </div>
           {/if}
-        </div>
+          </div>
+        {/if}
       </div>
     </div>
 
@@ -559,6 +615,35 @@
             {style}
           </button>
         {/each}
+      </div>
+      <div
+        class="flex items-center gap-1 rounded-lg border border-line bg-dock p-1"
+        role="group"
+        aria-label="Preview welcome and battery"
+      >
+        <button
+          type="button"
+          class={`rounded-md px-3 py-1.5 uppercase tracking-wider transition-colors duration-150 ${
+            welcomeController.active
+              ? "bg-accent text-accent-fg"
+              : "text-fg-muted hover:text-fg"
+          }`}
+          onclick={() => welcomeController.replay()}
+        >
+          Welcome
+        </button>
+        <button
+          type="button"
+          class={`rounded-md px-3 py-1.5 uppercase tracking-wider transition-colors duration-150 ${
+            powerController.previewLow
+              ? "bg-accent text-accent-fg"
+              : "text-fg-muted hover:text-fg"
+          }`}
+          onclick={() =>
+            powerController.setPreviewLowBattery(!powerController.previewLow)}
+        >
+          Low bat
+        </button>
       </div>
     </div>
   {/if}

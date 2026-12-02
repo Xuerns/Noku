@@ -2,6 +2,7 @@ mod clipboard;
 mod converter;
 mod lyrics;
 mod media;
+mod power;
 mod tray;
 mod wallpaper;
 
@@ -176,6 +177,18 @@ impl DockHitState {
     fn set_dock_style(&self, style: DockStyle) {
         self.dock_style.store(style.to_u8(), Ordering::Relaxed);
     }
+
+    fn set_expanded(&self, expanded: bool) {
+        if expanded {
+            self.visible.store(true, Ordering::Relaxed);
+            self.expanded.store(true, Ordering::Relaxed);
+            self.open_grace_ticks
+                .store(TRAY_OPEN_GRACE_TICKS, Ordering::Relaxed);
+        } else {
+            self.expanded.store(false, Ordering::Relaxed);
+            self.open_grace_ticks.store(0, Ordering::Relaxed);
+        }
+    }
 }
 
 pub(crate) fn show_dock(app: &AppHandle, hit_state: &DockHitState) {
@@ -240,6 +253,31 @@ fn set_toast_visible(hit_state: State<'_, DockHitState>, visible: bool) {
 #[tauri::command]
 fn set_dock_style(hit_state: State<'_, DockHitState>, style: DockStyle) {
     hit_state.set_dock_style(style);
+}
+
+#[tauri::command]
+fn open_github_repo(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url("https://github.com/Xuerns/Noku", None::<&str>)
+        .map_err(|err| format!("Failed to open repository URL: {err}"))
+}
+
+#[tauri::command]
+fn set_dock_expanded(app: AppHandle, hit_state: State<'_, DockHitState>, expanded: bool) {
+    hit_state.set_expanded(expanded);
+    if let Some(window) = app.get_webview_window("main") {
+        if expanded {
+            position_window_top(&window);
+            let _ = window.set_ignore_cursor_events(false);
+            let _ = window.show();
+            let _ = window.set_focus();
+            let _ = window.emit("dock-hover", true);
+        } else {
+            let _ = window.set_ignore_cursor_events(true);
+            let _ = window.emit("dock-hover", false);
+        }
+    }
 }
 
 fn position_window_top(window: &WebviewWindow) {
@@ -313,6 +351,9 @@ pub fn run() {
             set_dock_pinned,
             set_toast_visible,
             set_dock_style,
+            set_dock_expanded,
+            open_github_repo,
+            power::get_power_status,
             tray::get_autostart_enabled,
             tray::set_autostart_enabled,
             media::get_media_state,
@@ -477,4 +518,30 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_expanded_updates_visibility_expansion_and_grace_ticks() {
+        let state = DockHitState::new();
+        assert!(!state.expanded.load(Ordering::Relaxed));
+        assert_eq!(state.open_grace_ticks.load(Ordering::Relaxed), 0);
+
+        state.visible.store(false, Ordering::Relaxed);
+        state.set_expanded(true);
+        assert!(state.is_visible());
+        assert!(state.expanded.load(Ordering::Relaxed));
+        assert_eq!(
+            state.open_grace_ticks.load(Ordering::Relaxed),
+            TRAY_OPEN_GRACE_TICKS
+        );
+
+        state.set_expanded(false);
+        assert!(state.is_visible());
+        assert!(!state.expanded.load(Ordering::Relaxed));
+        assert_eq!(state.open_grace_ticks.load(Ordering::Relaxed), 0);
+    }
 }

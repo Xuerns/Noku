@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MASCOT } from "$lib/assets/mascot";
   import {
     CLIPBOARD_FILTERS,
     formatClipboardMeta,
@@ -160,21 +161,38 @@
   >
     <div class="min-h-0 min-w-0">
       {#if filteredItems.length === 0}
-        <div class="flex h-full w-full flex-col items-center justify-center rounded-lg border border-line bg-surface-subtle px-4 text-center">
-          <p class="text-[12px] leading-tight font-medium text-fg-muted">
-            {#if !hasItems}
-              {paused ? "Clipboard capture is paused" : "No copied items yet"}
-            {:else}
-              No {filter} items in history
-            {/if}
-          </p>
-          <p class="mt-1 text-[11px] leading-tight text-fg-subtle">
-            {#if !hasItems}
-              Copy text, URLs, or images to keep the last {capacity} in memory
-            {:else}
-              Switch filter back to All to see {totalCount} saved item{totalCount === 1 ? "" : "s"}
-            {/if}
-          </p>
+        <div class="flex h-full w-full items-center justify-center gap-4 px-4">
+          <img
+            src={!hasItems
+              ? paused
+                ? MASCOT["facing-away"]
+                : MASCOT["peek-curious"]
+              : MASCOT.confused}
+            alt={!hasItems
+              ? paused
+                ? "Noku facing away while clipboard capture is paused"
+                : "Noku peeking curiously"
+              : "Noku looking confused"}
+            class="size-[64px] shrink-0 select-none object-contain"
+            draggable="false"
+          />
+
+          <div class="min-w-0 text-left">
+            <p class="text-[12px] leading-tight font-medium text-fg-muted">
+              {#if !hasItems}
+                {paused ? "Clipboard capture is paused" : "No copied items yet"}
+              {:else}
+                No {filter} items in history
+              {/if}
+            </p>
+            <p class="mt-1 text-[11px] leading-snug text-fg-subtle">
+              {#if !hasItems}
+                Copy text, URLs, or images to keep the last {capacity} in memory
+              {:else}
+                Switch filter back to All to see {totalCount} saved item{totalCount === 1 ? "" : "s"}
+              {/if}
+            </p>
+          </div>
         </div>
       {:else}
         <div

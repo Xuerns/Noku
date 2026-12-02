@@ -111,6 +111,7 @@ export function createConverterController(
     currentFile: "",
   });
   let errorMessage = $state<string | null>(null);
+  let errorKind = $state<"rejected" | "failed" | null>(null);
   let savedNotice = $state<SavedNotice | null>(null);
 
   let noticeCounter = 0;
@@ -174,6 +175,7 @@ export function createConverterController(
   function setTargetFormat(next: TargetFormat) {
     targetFormat = next;
     errorMessage = null;
+    errorKind = null;
     if (typeof window === "undefined") {
       return;
     }
@@ -218,6 +220,7 @@ export function createConverterController(
       return;
     }
     errorMessage = null;
+    errorKind = null;
     status = "inspecting";
 
     try {
@@ -231,11 +234,13 @@ export function createConverterController(
         status = items.length > 0 ? "ready" : "idle";
         errorMessage =
           result.skipped[0]?.reason ?? "No supported image files found";
+        errorKind = "rejected";
       }
     } catch (err) {
       status = items.length > 0 ? "ready" : "idle";
       errorMessage =
         err instanceof Error ? err.message : "Failed to inspect dropped files";
+      errorKind = "rejected";
     }
   }
 
@@ -246,6 +251,7 @@ export function createConverterController(
     }
 
     errorMessage = null;
+    errorKind = null;
     status = "inspecting";
     const parsed: InspectedImage[] = [];
     let skipped = 0;
@@ -298,6 +304,7 @@ export function createConverterController(
     } else {
       status = items.length > 0 ? "ready" : "idle";
       errorMessage = "No supported image files found";
+      errorKind = "rejected";
     }
   }
 
@@ -315,6 +322,7 @@ export function createConverterController(
     } catch (err) {
       errorMessage =
         err instanceof Error ? err.message : "Failed to open file dialog";
+      errorKind = "failed";
     } finally {
       dialogOpen = false;
     }
@@ -326,6 +334,7 @@ export function createConverterController(
     }
 
     errorMessage = null;
+    errorKind = null;
     status = "converting";
     progress = {
       completed: 0,
@@ -391,6 +400,7 @@ export function createConverterController(
       } else if (summary.failed > 0 && summary.succeeded === 0) {
         errorMessage =
           summary.results.find((r) => r.error)?.error ?? "Conversion failed";
+        errorKind = "failed";
       } else if (summary.failed > 0) {
         const failedPaths = new Set(
           summary.results
@@ -399,10 +409,12 @@ export function createConverterController(
         );
         items = items.filter((item) => failedPaths.has(item.path));
         errorMessage = `${summary.failed} file${summary.failed === 1 ? "" : "s"} failed to convert`;
+        errorKind = "failed";
       }
     } catch (err) {
       errorMessage =
         err instanceof Error ? err.message : "Image conversion failed";
+      errorKind = "failed";
     } finally {
       status = items.length > 0 ? "ready" : "idle";
     }
@@ -436,6 +448,7 @@ export function createConverterController(
       status = "idle";
       skippedCount = 0;
       errorMessage = null;
+      errorKind = null;
     }
   }
 
@@ -443,6 +456,7 @@ export function createConverterController(
     items = [];
     skippedCount = 0;
     errorMessage = null;
+    errorKind = null;
     status = "idle";
     if (isTauriRuntime) {
       invoke("clear_authorized_inputs").catch(() => {});
@@ -541,6 +555,9 @@ export function createConverterController(
     },
     get errorMessage() {
       return errorMessage;
+    },
+    get errorKind() {
+      return errorKind;
     },
     get savedNotice() {
       return savedNotice;

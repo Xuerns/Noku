@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MASCOT } from "$lib/assets/mascot";
   import {
     computeResizedDimensions,
     formatBytes,
@@ -22,6 +23,7 @@
     resizePreset: ResizePreset;
     progress: ConvertProgressEvent;
     errorMessage: string | null;
+    errorKind: "rejected" | "failed" | null;
     onSelectFormat: (format: TargetFormat) => void;
     onChangeQuality: (quality: number) => void;
     onSelectResize: (preset: ResizePreset) => void;
@@ -41,6 +43,7 @@
     resizePreset,
     progress,
     errorMessage,
+    errorKind,
     onSelectFormat,
     onChangeQuality,
     onSelectResize,
@@ -153,7 +156,27 @@
     />
   {/if}
 
-  {#if !hasItems}
+  {#if isConverting}
+    <div class="flex size-[110px] shrink-0 items-center justify-center">
+      <img
+        src={MASCOT.rushing}
+        alt="Noku converting images"
+        class="size-[104px] select-none object-contain"
+        draggable="false"
+      />
+    </div>
+  {:else if errorMessage}
+    <div class="flex size-[110px] shrink-0 items-center justify-center">
+      <img
+        src={errorKind === "rejected" ? MASCOT.angry : MASCOT.nervous}
+        alt={errorKind === "rejected"
+          ? "Noku annoyed by unsupported files"
+          : "Noku looking nervous after an error"}
+        class="size-[104px] select-none object-contain"
+        draggable="false"
+      />
+    </div>
+  {:else if !hasItems}
     <button
       type="button"
       class="group/stack relative flex size-[110px] shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"

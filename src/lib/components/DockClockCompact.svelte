@@ -1,11 +1,18 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { MASCOT } from "$lib/assets/mascot";
 
   interface Props {
+    lowBattery?: boolean;
+    batteryPercent?: number | null;
     onNaturalWidth?: (width: number) => void;
   }
 
-  let { onNaturalWidth }: Props = $props();
+  let {
+    lowBattery = false,
+    batteryPercent = null,
+    onNaturalWidth,
+  }: Props = $props();
 
   let now = $state(new Date());
   let mirrorEl = $state<HTMLDivElement | null>(null);
@@ -16,6 +23,10 @@
       minute: "2-digit",
       hour12: false,
     })
+  );
+
+  let batteryText = $derived(
+    lowBattery && batteryPercent !== null ? `${batteryPercent}%` : null
   );
 
   onMount(() => {
@@ -30,6 +41,8 @@
 
   $effect(() => {
     void timeText;
+    void lowBattery;
+    void batteryText;
     if (!mirrorEl || !onNaturalWidth) {
       return;
     }
@@ -40,17 +53,53 @@
   });
 </script>
 
-<div class="relative flex h-full w-full items-center justify-center px-5">
-  <span class="font-mono text-[12px] leading-none font-bold tabular-nums tracking-[0.03em] text-fg">
+<div class="relative flex h-full w-full items-center justify-center gap-2 pl-3 pr-4">
+  {#if lowBattery}
+    <img
+      src={MASCOT["tired-compact"]}
+      alt=""
+      aria-hidden="true"
+      class="h-[21px] w-[32px] shrink-0 -translate-y-[0.5px] select-none object-contain"
+      draggable="false"
+    />
+  {:else}
+    <picture class="flex h-[21px] w-[30px] shrink-0 -translate-y-[0.5px] items-center justify-center">
+      <source
+        srcset={MASCOT["peek-happy"]}
+        media="(prefers-reduced-motion: reduce)"
+      />
+      <img
+        src={MASCOT["peek-happy-anim"]}
+        alt=""
+        aria-hidden="true"
+        class="h-[21px] w-[30px] select-none object-contain"
+        draggable="false"
+      />
+    </picture>
+  {/if}
+
+  {#if batteryText}
+    <span class="font-mono text-[11px] leading-none font-semibold tabular-nums text-accent">
+      {batteryText}
+    </span>
+  {/if}
+
+  <span class="font-mono text-[13px] leading-none font-bold tabular-nums tracking-[0.03em] text-fg">
     {timeText}
   </span>
 
   <div
     bind:this={mirrorEl}
     aria-hidden="true"
-    class="pointer-events-none invisible absolute top-0 left-0 inline-flex h-8 w-max items-center justify-center px-5"
+    class="pointer-events-none invisible absolute top-0 left-0 inline-flex h-8 w-max items-center justify-center gap-2 pl-3 pr-4"
   >
-    <span class="font-mono text-[12px] leading-none font-bold tabular-nums tracking-[0.03em]">
+    <span class={lowBattery ? "block h-[21px] w-[32px] shrink-0" : "block h-[21px] w-[30px] shrink-0"}></span>
+    {#if batteryText}
+      <span class="font-mono text-[11px] leading-none font-semibold tabular-nums">
+        {batteryText}
+      </span>
+    {/if}
+    <span class="font-mono text-[13px] leading-none font-bold tabular-nums tracking-[0.03em]">
       {timeText}
     </span>
   </div>

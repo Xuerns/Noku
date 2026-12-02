@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MASCOT } from "$lib/assets/mascot";
   import type { DockStyle, ThemeMode } from "$lib/types/dock";
 
   interface Props {
@@ -13,6 +14,8 @@
     onChangeDynamicWidth: (enabled: boolean) => void;
     onSelectDockStyle: (style: DockStyle) => void;
     onChangeAutostart: (enabled: boolean) => void;
+    onReplayWelcome: () => void;
+    onOpenGithub: () => void;
   }
 
   let {
@@ -27,6 +30,8 @@
     onChangeDynamicWidth,
     onSelectDockStyle,
     onChangeAutostart,
+    onReplayWelcome,
+    onOpenGithub,
   }: Props = $props();
 
   const styleOptions: readonly { id: DockStyle; label: string }[] = [
@@ -90,7 +95,7 @@
   }
 </script>
 
-<div class="dock-scroll flex h-full w-full flex-col justify-center gap-1.5 overflow-y-auto px-5 py-1.5">
+<div class="dock-scroll flex h-full w-full flex-col justify-center gap-1.5 overflow-y-auto px-5 py-2.5">
   <div class="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-3.5 py-1">
     <div class="min-w-0">
       <h2 class="text-[12px] leading-snug font-medium text-fg">
@@ -310,4 +315,40 @@
       />
     </div>
   </label>
+
+  <div class="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-3.5 py-1">
+    <div class="flex min-w-0 items-center gap-2.5">
+      <img
+        src={MASCOT["shy-love"]}
+        alt="Noku mascot"
+        class="size-8 shrink-0 select-none object-contain"
+        draggable="false"
+      />
+      <div class="min-w-0">
+        <h2 class="text-[12px] leading-snug font-medium text-fg">
+          Noku <span class="font-mono text-[10.5px] font-normal text-fg-subtle">v0.1.0</span>
+        </h2>
+        <p class="truncate text-[10.5px] leading-snug text-fg-subtle">
+          Open-source utility dock · Apache-2.0
+        </p>
+      </div>
+    </div>
+
+    <div class="flex shrink-0 items-center gap-1.5">
+      <button
+        type="button"
+        class="rounded-md border border-line bg-dock px-2.5 py-1 text-[11px] leading-none font-medium text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg"
+        onclick={onReplayWelcome}
+      >
+        Replay welcome
+      </button>
+      <button
+        type="button"
+        class="rounded-md bg-accent px-2.5 py-1 text-[11px] leading-none font-medium text-accent-fg transition-colors duration-150 hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg"
+        onclick={onOpenGithub}
+      >
+        Star on GitHub
+      </button>
+    </div>
+  </div>
 </div>

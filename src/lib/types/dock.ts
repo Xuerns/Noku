@@ -33,10 +33,18 @@ export function getDockExpandedDimensions(
   }
   if (tab === "settings") {
     return style === "capsule"
-      ? { width: 696, height: 258 }
-      : { width: 680, height: 238 };
+      ? { width: 696, height: 324 }
+      : { width: 680, height: 304 };
   }
   return style === "capsule"
     ? { width: 696, height: 212 }
     : { width: 680, height: 192 };
+}
+
+export function getWelcomeExpandedDimensions(
+  style: DockStyle
+): DockExpandedDimensions {
+  return style === "capsule"
+    ? { width: 688, height: 242 }
+    : { width: 680, height: 236 };
 }

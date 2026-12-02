@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MASCOT } from "$lib/assets/mascot";
   import type { LyricLine, LyricsResponse } from "$lib/types/lyrics";
   import { formatMediaTime, type MediaState } from "$lib/types/media";
 
@@ -89,39 +90,48 @@
       media.active && media.isPlaying ? "scale-100" : "scale-[0.95]"
     }`}
   >
-    <svg class="size-[126px] text-fg-subtle" viewBox="0 0 110 110" fill="none" aria-hidden="true">
-      <defs>
-        <clipPath id="noku-vinyl-clip">
-          <circle cx="55" cy="55" r="54" />
-        </clipPath>
-      </defs>
+    {#if !media.active}
+      <img
+        src={MASCOT.sleeping}
+        alt="Noku sleeping while no media is playing"
+        class="size-[112px] select-none object-contain"
+        draggable="false"
+      />
+    {:else}
+      <svg class="size-[126px] text-fg-subtle" viewBox="0 0 110 110" fill="none" aria-hidden="true">
+        <defs>
+          <clipPath id="noku-vinyl-clip">
+            <circle cx="55" cy="55" r="54" />
+          </clipPath>
+        </defs>
 
-      <g class="vinyl-disc" data-playing={media.active && media.isPlaying}>
-        {#if media.active && media.thumbnail}
-          <image
-            href={media.thumbnail}
-            x="1"
-            y="1"
-            width="108"
-            height="108"
-            preserveAspectRatio="xMidYMid slice"
-            clip-path="url(#noku-vinyl-clip)"
-            opacity={media.isPlaying ? "1" : "0.68"}
-          />
-          <circle cx="55" cy="55" r="41" stroke="currentColor" stroke-opacity="0.14" stroke-width="0.8" />
-          <circle cx="55" cy="55" r="28" stroke="currentColor" stroke-opacity="0.14" stroke-width="0.8" />
-        {:else}
-          <circle cx="55" cy="55" r="53" fill="var(--dock-surface)" />
-          <circle cx="55" cy="55" r="44" stroke="currentColor" stroke-width="1.1" opacity="0.38" />
-          <circle cx="55" cy="55" r="32" stroke="currentColor" stroke-width="1" opacity="0.24" />
-          <circle cx="55" cy="55" r="21" stroke="currentColor" stroke-width="1" opacity="0.18" />
-          <line x1="55" y1="6" x2="55" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.32" />
-        {/if}
+        <g class="vinyl-disc" data-playing={media.isPlaying}>
+          {#if media.thumbnail}
+            <image
+              href={media.thumbnail}
+              x="1"
+              y="1"
+              width="108"
+              height="108"
+              preserveAspectRatio="xMidYMid slice"
+              clip-path="url(#noku-vinyl-clip)"
+              opacity={media.isPlaying ? "1" : "0.68"}
+            />
+            <circle cx="55" cy="55" r="41" stroke="currentColor" stroke-opacity="0.14" stroke-width="0.8" />
+            <circle cx="55" cy="55" r="28" stroke="currentColor" stroke-opacity="0.14" stroke-width="0.8" />
+          {:else}
+            <circle cx="55" cy="55" r="53" fill="var(--dock-surface)" />
+            <circle cx="55" cy="55" r="44" stroke="currentColor" stroke-width="1.1" opacity="0.38" />
+            <circle cx="55" cy="55" r="32" stroke="currentColor" stroke-width="1" opacity="0.24" />
+            <circle cx="55" cy="55" r="21" stroke="currentColor" stroke-width="1" opacity="0.18" />
+            <line x1="55" y1="6" x2="55" y2="16" stroke="currentColor" stroke-width="1.2" opacity="0.32" />
+          {/if}
 
-        <circle cx="55" cy="55" r="11" fill="var(--dock-expanded-bg)" fill-opacity="0.72" />
-        <circle cx="55" cy="55" r="4.5" fill="var(--dock-expanded-bg)" />
-      </g>
-    </svg>
+          <circle cx="55" cy="55" r="11" fill="var(--dock-expanded-bg)" fill-opacity="0.72" />
+          <circle cx="55" cy="55" r="4.5" fill="var(--dock-expanded-bg)" />
+        </g>
+      </svg>
+    {/if}
   </div>
 
   <div class="flex h-[110px] min-w-0 flex-1 flex-col justify-between">
@@ -154,9 +164,17 @@
             Loading lyrics...
           </p>
         {:else if lyrics.instrumental}
-          <p class="text-[13px] font-medium text-fg-muted">
-            Instrumental track
-          </p>
+          <div class="flex items-center gap-2.5">
+            <img
+              src={MASCOT["blowing-bubble"]}
+              alt="Noku blowing a bubble"
+              class="size-10 shrink-0 select-none object-contain"
+              draggable="false"
+            />
+            <p class="text-[13px] font-medium text-fg-muted">
+              Instrumental track
+            </p>
+          </div>
         {:else if lyrics.synced}
           <div class="relative h-[60px] w-full overflow-hidden">
             <div
@@ -191,9 +209,17 @@
             {/each}
           </div>
         {:else}
-          <p class="text-[12px] text-fg-subtle">
-            No lyrics available for this track
-          </p>
+          <div class="flex items-center gap-2.5">
+            <img
+              src={MASCOT.confused}
+              alt="Noku looking confused"
+              class="size-10 shrink-0 select-none object-contain"
+              draggable="false"
+            />
+            <p class="text-[12px] text-fg-subtle">
+              No lyrics available for this track
+            </p>
+          </div>
         {/if}
       </div>
 

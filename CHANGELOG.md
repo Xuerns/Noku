@@ -14,7 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 * **clipboard:** add in-memory clipboard history with filtering by text, rich text, URLs, and images, capture pause control, and quick scratchpad
 * **wallpaper:** add local folder wallpaper library with paginated thumbnails, `Fill`, `Fit`, `Stretch`, and `Center` previews, and Windows Shell wallpaper application
 * **tray:** add Windows System Tray integration, single-instance guard, optional launch at Windows sign-in, and brand assets
+* **onboarding:** add first-run mascot welcome flow with animated greeting, live dock style, theme, and startup controls, plus Settings replay
+* **ui:** add flat purple brand accent across dock controls, hide visual scrollbars while keeping scroll active, and integrate mascot expressions across Media, Convert, Clipboard, Wallpaper, Settings About/GitHub footer, drag overlay, saved toast, and idle clock states
+* **power:** add Windows low-battery detection via `GetSystemPowerStatus` to show the tired mascot and battery percentage in the collapsed dock when unplugged at or below 20%
+* **installer:** add branded Windows NSIS installer and crying-mascot uninstaller graphics and icon
 
 ### Bug Fixes
 
-* **ui:** prevent text overflow inside dock tab panels
+* **ui:** prevent text overflow inside dock tab panels and adjust Settings dock height to fit all rows without clipping

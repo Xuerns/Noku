@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MASCOT } from "$lib/assets/mascot";
   import type { SavedNotice } from "$lib/types/converter";
 
   interface Props {
@@ -49,18 +50,12 @@
   onpointerleave={onResume}
 >
   <div class="flex min-w-0 items-center gap-2.5">
-    <svg
-      class="size-4 shrink-0 text-fg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
+    <img
+      src={MASCOT["sparkling-joy"]}
+      alt="Noku celebrating saved images"
+      class="size-8 shrink-0 select-none object-contain"
+      draggable="false"
+    />
 
     <div class="min-w-0 space-y-0.5">
       <p class="truncate text-[12px] leading-tight font-semibold text-fg">
