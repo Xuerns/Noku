@@ -5,7 +5,7 @@
   <p><strong>A top-screen utility dock for Windows.</strong></p>
 
   <p>
-    <a href="https://github.com/Xuerns/Noku/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Xuerns/Noku/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI"></a>
+    <a href="https://github.com/Xuerns/Noku/actions/workflows/ci.yml"><img src="https://github.com/Xuerns/Noku/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
     <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Tauri-24C8D8?logo=tauri&logoColor=white" alt="Tauri"></a>
     <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-DEA584?logo=rust&logoColor=black" alt="Rust"></a>
     <a href="https://svelte.dev/"><img src="https://img.shields.io/badge/Svelte-FF3E00?logo=svelte&logoColor=white" alt="Svelte"></a>

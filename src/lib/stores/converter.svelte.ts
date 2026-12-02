@@ -119,12 +119,22 @@ export function createConverterController(
   let noticePaused = false;
   let noticeStartedAt = 0;
   let noticeRemainingMs = TOAST_DURATION_MS;
+  let pendingAutoClear = false;
   let dialogOpen = $state(false);
 
   function clearNoticeTimer() {
     if (noticeTimer !== undefined) {
       window.clearTimeout(noticeTimer);
       noticeTimer = undefined;
+    }
+  }
+
+  function finishSavedNotice() {
+    clearNoticeTimer();
+    savedNotice = null;
+    if (pendingAutoClear) {
+      pendingAutoClear = false;
+      clearQueue();
     }
   }
 
@@ -137,21 +147,20 @@ export function createConverterController(
     noticeStartedAt = Date.now();
     noticeRemainingMs = safeDelay;
     noticeTimer = window.setTimeout(() => {
-      savedNotice = null;
-      noticeTimer = undefined;
+      finishSavedNotice();
     }, safeDelay);
   }
 
-  function showSavedNotice(summary: ConvertBatchSummary) {
+  function showSavedNotice(summary: ConvertBatchSummary, autoClearQueue: boolean) {
     noticeCounter += 1;
     savedNotice = buildSavedNotice(noticeCounter, summary);
+    pendingAutoClear = autoClearQueue;
     noticePaused = false;
     scheduleNoticeDismiss(TOAST_DURATION_MS);
   }
 
   function dismissSavedNotice() {
-    clearNoticeTimer();
-    savedNotice = null;
+    finishSavedNotice();
   }
 
   function pauseSavedNotice() {
@@ -173,6 +182,7 @@ export function createConverterController(
   }
 
   function setTargetFormat(next: TargetFormat) {
+    pendingAutoClear = false;
     targetFormat = next;
     errorMessage = null;
     errorKind = null;
@@ -185,6 +195,7 @@ export function createConverterController(
   }
 
   function setQuality(next: number) {
+    pendingAutoClear = false;
     const clamped = Math.min(100, Math.max(10, Math.round(next)));
     quality = clamped;
     if (typeof window === "undefined") {
@@ -196,6 +207,7 @@ export function createConverterController(
   }
 
   function setResizePreset(next: ResizePreset) {
+    pendingAutoClear = false;
     resizePreset = next;
     if (typeof window === "undefined") {
       return;
@@ -219,6 +231,8 @@ export function createConverterController(
     if (paths.length === 0) {
       return;
     }
+    const shouldReplace = replace || pendingAutoClear;
+    pendingAutoClear = false;
     errorMessage = null;
     errorKind = null;
     status = "inspecting";
@@ -227,7 +241,7 @@ export function createConverterController(
       const result = await invoke<InspectResult>("inspect_images", { paths });
       skippedCount = result.skipped.length;
       if (result.items.length > 0) {
-        mergeInspectedItems(result.items, replace);
+        mergeInspectedItems(result.items, shouldReplace);
         status = "ready";
         onFilesAccepted?.();
       } else {
@@ -250,6 +264,8 @@ export function createConverterController(
       return;
     }
 
+    const shouldReplace = replace || pendingAutoClear;
+    pendingAutoClear = false;
     errorMessage = null;
     errorKind = null;
     status = "inspecting";
@@ -298,7 +314,7 @@ export function createConverterController(
 
     skippedCount = skipped;
     if (parsed.length > 0) {
-      mergeInspectedItems(parsed, replace);
+      mergeInspectedItems(parsed, shouldReplace);
       status = "ready";
       onFilesAccepted?.();
     } else {
@@ -333,6 +349,7 @@ export function createConverterController(
       return;
     }
 
+    pendingAutoClear = false;
     errorMessage = null;
     errorKind = null;
     status = "converting";
@@ -358,26 +375,29 @@ export function createConverterController(
         TARGET_FORMATS.find((f) => f.id === targetFormat)?.label ??
         targetFormat.toUpperCase();
       const firstStem = items[0].fileName.replace(/\.[^.]+$/, "");
-      showSavedNotice({
-        results: items.map((item) => ({
-          sourcePath: item.path,
-          outputPath: `${item.path}.${targetFormat}`,
-          fileName: item.fileName,
-          outputFileName: `${item.fileName.replace(/\.[^.]+$/, "")}.${targetFormat}`,
-          sourceBytes: item.sizeBytes,
-          outputBytes: Math.max(512, Math.round(item.sizeBytes * 0.42)),
-          error: null,
-        })),
-        succeeded: total,
-        failed: 0,
-        totalSourceBytes: totalSource,
-        totalOutputBytes: totalOutput,
-        targetFormat,
-        targetLabel: formatLabel,
-        primaryOutputPath: `${firstStem}.${targetFormat}`,
-        outputFolderName: "Preview",
-      });
-      clearQueue();
+      showSavedNotice(
+        {
+          results: items.map((item) => ({
+            sourcePath: item.path,
+            outputPath: `${item.path}.${targetFormat}`,
+            fileName: item.fileName,
+            outputFileName: `${item.fileName.replace(/\.[^.]+$/, "")}.${targetFormat}`,
+            sourceBytes: item.sizeBytes,
+            outputBytes: Math.max(512, Math.round(item.sizeBytes * 0.42)),
+            error: null,
+          })),
+          succeeded: total,
+          failed: 0,
+          totalSourceBytes: totalSource,
+          totalOutputBytes: totalOutput,
+          targetFormat,
+          targetLabel: formatLabel,
+          primaryOutputPath: `${firstStem}.${targetFormat}`,
+          outputFolderName: "Preview",
+        },
+        true
+      );
+      status = items.length > 0 ? "ready" : "idle";
       return;
     }
 
@@ -391,13 +411,13 @@ export function createConverterController(
         },
       });
 
-      if (summary.succeeded > 0) {
-        showSavedNotice(summary);
+      if (summary.failed === 0 && summary.succeeded > 0) {
+        showSavedNotice(summary, true);
+      } else if (summary.succeeded > 0) {
+        showSavedNotice(summary, false);
       }
 
-      if (summary.failed === 0 && summary.succeeded > 0) {
-        clearQueue();
-      } else if (summary.failed > 0 && summary.succeeded === 0) {
+      if (summary.failed > 0 && summary.succeeded === 0) {
         errorMessage =
           summary.results.find((r) => r.error)?.error ?? "Conversion failed";
         errorKind = "failed";
@@ -443,6 +463,7 @@ export function createConverterController(
   }
 
   function removeItem(id: string) {
+    pendingAutoClear = false;
     items = items.filter((item) => item.id !== id);
     if (items.length === 0) {
       status = "idle";
@@ -453,6 +474,7 @@ export function createConverterController(
   }
 
   function clearQueue() {
+    pendingAutoClear = false;
     items = [];
     skippedCount = 0;
     errorMessage = null;

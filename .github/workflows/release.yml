@@ -2,50 +2,20 @@ name: Release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
   workflow_dispatch:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
-  release-please:
-    name: Release Please
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      release_id: ${{ steps.release.outputs.id }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
-    steps:
-      - name: Run Release Please
-        id: release
-        uses: googleapis/release-please-action@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
-
   build-windows:
     name: Build Windows Installers
-    needs:
-      - release-please
-    if: >-
-      !failure() && !cancelled() && (
-        needs.release-please.outputs.release_created == 'true' ||
-        startsWith(github.ref, 'refs/tags/v') ||
-        github.event_name == 'workflow_dispatch'
-      )
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.release-please.outputs.tag_name || github.ref }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -77,17 +47,17 @@ jobs:
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      - name: Build and attach installers to Release Please release
-        if: needs.release-please.outputs.release_created == 'true'
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          releaseId: ${{ needs.release-please.outputs.release_id }}
-          tagName: ${{ needs.release-please.outputs.tag_name }}
-          releaseDraft: false
+      - name: Verify tag matches app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tagVersion = "${{ github.ref_name }}".TrimStart("v")
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($tagVersion -ne $tauriVersion) {
+            throw "Tag version ($tagVersion) does not match src-tauri/tauri.conf.json ($tauriVersion). Run 'pnpm bump $tagVersion' before tagging."
+          }
 
-      - name: Build and publish draft release for tag push
+      - name: Build and create draft release for tag push
         if: startsWith(github.ref, 'refs/tags/v')
         uses: tauri-apps/tauri-action@v1
         env:
@@ -119,11 +89,11 @@ jobs:
           Get-Content -Path "SHA256SUMS.txt"
 
       - name: Upload SHA-256 checksums to GitHub Release
-        if: needs.release-please.outputs.release_created == 'true' || startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ needs.release-please.outputs.tag_name || github.ref_name }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: gh release upload "$env:RELEASE_TAG" SHA256SUMS.txt --clobber
 
       - name: Upload manual build artifacts
