@@ -88,12 +88,22 @@
       : DEFAULT_COLLAPSED_WIDTH
   );
 
+  let isCapsule = $derived(preferences.dockStyle === "capsule");
+
   $effect(() => {
     const width = collapsedWidth;
     if (!isTauriRuntime) {
       return;
     }
     invoke("set_collapsed_width", { width }).catch(() => {});
+  });
+
+  $effect(() => {
+    const style = preferences.dockStyle;
+    if (!isTauriRuntime) {
+      return;
+    }
+    invoke("set_dock_style", { style }).catch(() => {});
   });
 
   onMount(() => {
@@ -190,9 +200,14 @@
 
 <main class="pointer-events-none grid h-screen w-screen items-start justify-items-center">
   <section
-    class="group dock-spring pointer-events-auto relative h-8 w-[var(--dock-collapsed-w)] overflow-visible rounded-b-[16px] border-0 bg-dock text-dock data-[expanded=true]:h-[192px] data-[expanded=true]:w-[680px] data-[expanded=true]:rounded-b-[26px] data-[expanded=true]:bg-dock-expanded data-[expanded=true]:text-dock-expanded"
+    class={`group dock-spring pointer-events-auto relative w-[var(--dock-collapsed-w)] overflow-visible bg-dock text-dock ${
+      isCapsule
+        ? "mt-[10px] h-[34px] rounded-[17px] border border-line-strong data-[expanded=true]:h-[212px] data-[expanded=true]:w-[696px] data-[expanded=true]:rounded-[20px] data-[expanded=true]:bg-dock data-[expanded=true]:text-dock"
+        : "mt-0 h-8 rounded-b-[16px] border-0 data-[expanded=true]:h-[192px] data-[expanded=true]:w-[680px] data-[expanded=true]:rounded-b-[26px] data-[expanded=true]:bg-dock-expanded data-[expanded=true]:text-dock-expanded"
+    }`}
     style={`--dock-collapsed-w: ${collapsedWidth}px`}
     data-expanded={expanded}
+    data-style={preferences.dockStyle}
     aria-label="Noku Dock"
     onpointerenter={handlePointerEnter}
     onpointerleave={handlePointerLeave}
@@ -202,21 +217,27 @@
     ondrop={handleBrowserDrop}
   >
     <svg
-      class="dock-shoulder pointer-events-none absolute top-0 right-[calc(100%-0.5px)] block size-[11px] group-data-[expanded=true]:size-[18px]"
+      class="dock-shoulder pointer-events-none absolute top-0 right-[calc(100%-0.5px)] block size-[11px] origin-top-right group-data-[expanded=true]:size-[18px]"
       viewBox="0 0 24 24"
       aria-hidden="true"
     >
       <path d="M24 0H0C13.2548 0 24 10.7452 24 24V0Z" fill="currentColor" />
     </svg>
     <svg
-      class="dock-shoulder pointer-events-none absolute top-0 left-[calc(100%-0.5px)] block size-[11px] group-data-[expanded=true]:size-[18px]"
+      class="dock-shoulder pointer-events-none absolute top-0 left-[calc(100%-0.5px)] block size-[11px] origin-top-left group-data-[expanded=true]:size-[18px]"
       viewBox="0 0 24 24"
       aria-hidden="true"
     >
       <path d="M0 0H24C10.7452 0 0 10.7452 0 24V0Z" fill="currentColor" />
     </svg>
 
-    <div class="relative size-full overflow-hidden rounded-b-[inherit] text-fg">
+    <div
+      class={`relative size-full overflow-hidden text-fg ${
+        isCapsule
+          ? "rounded-[16px] group-data-[expanded=true]:rounded-[19px]"
+          : "rounded-b-[inherit]"
+      }`}
+    >
       <div
         class="dock-panel absolute inset-0"
         class:opacity-100={!expanded}
@@ -244,7 +265,9 @@
       </div>
 
       <div
-        class="dock-panel absolute inset-0 flex flex-col"
+        class={`dock-panel absolute inset-0 flex flex-col ${
+          isCapsule ? "gap-[6px] p-[7px]" : ""
+        }`}
         class:opacity-100={expanded}
         class:translate-y-0={expanded}
         class:delay-75={expanded}
@@ -255,12 +278,19 @@
       >
         <DockMenuBar
           {activeTab}
+          dockStyle={preferences.dockStyle}
           onSelect={(tab) => {
             activeTab = tab;
           }}
         />
 
-        <div class="relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
+        <div
+          class={`relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] ${
+            isCapsule
+              ? "overflow-hidden rounded-xl border border-line bg-dock-expanded"
+              : ""
+          }`}
+        >
           <div
             role="tabpanel"
             aria-labelledby="dock-tab-media"
@@ -354,8 +384,10 @@
               theme={preferences.theme}
               systemScheme={preferences.systemScheme}
               dynamicWidth={preferences.dynamicWidth}
+              dockStyle={preferences.dockStyle}
               onSelectTheme={preferences.setTheme}
               onChangeDynamicWidth={preferences.setDynamicWidth}
+              onSelectDockStyle={preferences.setDockStyle}
             />
           </div>
 
@@ -416,24 +448,46 @@
   </section>
 
   {#if !isTauriRuntime}
-    <div
-      class="pointer-events-auto fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-line bg-dock p-1 font-mono text-xs"
-      role="group"
-      aria-label="Preview media state"
-    >
-      {#each (["playing", "paused", "idle"] as const) as mode}
-        <button
-          type="button"
-          class={`rounded-md px-3 py-1.5 uppercase tracking-wider transition-colors duration-150 ${
-            previewMode === mode
-              ? "bg-accent text-accent-fg"
-              : "text-fg-muted hover:text-fg"
-          }`}
-          onclick={() => selectPreviewMode(mode)}
-        >
-          {mode}
-        </button>
-      {/each}
+    <div class="pointer-events-auto fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2 font-mono text-xs">
+      <div
+        class="flex items-center gap-1 rounded-lg border border-line bg-dock p-1"
+        role="group"
+        aria-label="Preview media state"
+      >
+        {#each (["playing", "paused", "idle"] as const) as mode}
+          <button
+            type="button"
+            class={`rounded-md px-3 py-1.5 uppercase tracking-wider transition-colors duration-150 ${
+              previewMode === mode
+                ? "bg-accent text-accent-fg"
+                : "text-fg-muted hover:text-fg"
+            }`}
+            onclick={() => selectPreviewMode(mode)}
+          >
+            {mode}
+          </button>
+        {/each}
+      </div>
+
+      <div
+        class="flex items-center gap-1 rounded-lg border border-line bg-dock p-1"
+        role="group"
+        aria-label="Preview dock style"
+      >
+        {#each (["notch", "capsule"] as const) as style}
+          <button
+            type="button"
+            class={`rounded-md px-3 py-1.5 uppercase tracking-wider transition-colors duration-150 ${
+              preferences.dockStyle === style
+                ? "bg-accent text-accent-fg"
+                : "text-fg-muted hover:text-fg"
+            }`}
+            onclick={() => preferences.setDockStyle(style)}
+          >
+            {style}
+          </button>
+        {/each}
+      </div>
     </div>
   {/if}
 </main>

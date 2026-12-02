@@ -2,6 +2,8 @@ export type DockTabId = "media" | "convert" | "clipboard" | "settings";
 
 export type ThemeMode = "light" | "dark" | "system";
 
+export type DockStyle = "notch" | "capsule";
+
 export interface DockTabItem {
   id: DockTabId;
   label: string;

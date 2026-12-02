@@ -3,7 +3,8 @@ mod converter;
 mod lyrics;
 mod media;
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use serde::Deserialize;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent};
@@ -11,18 +12,81 @@ use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWin
 const DEFAULT_COLLAPSED_W: f64 = 340.0;
 const MIN_COLLAPSED_W: f64 = 96.0;
 const MAX_COLLAPSED_W: f64 = 680.0;
-const COLLAPSED_SHOULDER_PAD: f64 = 24.0;
-const COLLAPSED_HIT_H: f64 = 38.0;
-const EXPANDED_HIT_W: f64 = 700.0;
-const EXPANDED_HIT_H: f64 = 204.0;
-const EXPANDED_TOAST_HIT_H: f64 = 262.0;
-const TOP_DOCK_OFFSET_Y: f64 = 0.0;
+const NOTCH_SHOULDER_PAD: f64 = 24.0;
+const NOTCH_COLLAPSED_HIT_H: f64 = 38.0;
+const NOTCH_EXPANDED_HIT_W: f64 = 700.0;
+const NOTCH_EXPANDED_HIT_H: f64 = 204.0;
+const NOTCH_EXPANDED_TOAST_HIT_H: f64 = 262.0;
+const NOTCH_TOP_OFFSET_Y: f64 = 0.0;
+const CAPSULE_COLLAPSED_PAD: f64 = 8.0;
+const CAPSULE_COLLAPSED_HIT_Y: f64 = 8.0;
+const CAPSULE_COLLAPSED_HIT_H: f64 = 38.0;
+const CAPSULE_EXPANDED_HIT_Y: f64 = 6.0;
+const CAPSULE_EXPANDED_HIT_W: f64 = 712.0;
+const CAPSULE_EXPANDED_HIT_H: f64 = 224.0;
+const CAPSULE_EXPANDED_TOAST_HIT_H: f64 = 286.0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum DockStyle {
+    #[default]
+    Notch,
+    Capsule,
+}
+
+impl DockStyle {
+    const fn to_u8(self) -> u8 {
+        match self {
+            Self::Notch => 0,
+            Self::Capsule => 1,
+        }
+    }
+
+    const fn from_u8(value: u8) -> Self {
+        match value {
+            1 => Self::Capsule,
+            _ => Self::Notch,
+        }
+    }
+
+    fn hit_bounds(self, collapsed_w: f64, expanded: bool, has_toast: bool) -> (f64, f64, f64) {
+        match (self, expanded) {
+            (Self::Notch, true) => {
+                let hit_h = if has_toast {
+                    NOTCH_EXPANDED_TOAST_HIT_H
+                } else {
+                    NOTCH_EXPANDED_HIT_H
+                };
+                (NOTCH_EXPANDED_HIT_W, NOTCH_TOP_OFFSET_Y, hit_h)
+            }
+            (Self::Notch, false) => (
+                collapsed_w + NOTCH_SHOULDER_PAD,
+                NOTCH_TOP_OFFSET_Y,
+                NOTCH_COLLAPSED_HIT_H,
+            ),
+            (Self::Capsule, true) => {
+                let hit_h = if has_toast {
+                    CAPSULE_EXPANDED_TOAST_HIT_H
+                } else {
+                    CAPSULE_EXPANDED_HIT_H
+                };
+                (CAPSULE_EXPANDED_HIT_W, CAPSULE_EXPANDED_HIT_Y, hit_h)
+            }
+            (Self::Capsule, false) => (
+                collapsed_w + CAPSULE_COLLAPSED_PAD,
+                CAPSULE_COLLAPSED_HIT_Y,
+                CAPSULE_COLLAPSED_HIT_H,
+            ),
+        }
+    }
+}
 
 struct DockHitState {
     collapsed_width: Arc<AtomicU64>,
     pinned: Arc<AtomicBool>,
     dragging_files: Arc<AtomicBool>,
     toast_visible: Arc<AtomicBool>,
+    dock_style: Arc<AtomicU8>,
 }
 
 impl DockHitState {
@@ -32,6 +96,7 @@ impl DockHitState {
             pinned: Arc::new(AtomicBool::new(false)),
             dragging_files: Arc::new(AtomicBool::new(false)),
             toast_visible: Arc::new(AtomicBool::new(false)),
+            dock_style: Arc::new(AtomicU8::new(DockStyle::default().to_u8())),
         }
     }
 
@@ -52,6 +117,10 @@ impl DockHitState {
     fn set_toast_visible(&self, visible: bool) {
         self.toast_visible.store(visible, Ordering::Relaxed);
     }
+
+    fn set_dock_style(&self, style: DockStyle) {
+        self.dock_style.store(style.to_u8(), Ordering::Relaxed);
+    }
 }
 
 #[tauri::command]
@@ -67,6 +136,11 @@ fn set_dock_pinned(hit_state: State<'_, DockHitState>, pinned: bool) {
 #[tauri::command]
 fn set_toast_visible(hit_state: State<'_, DockHitState>, visible: bool) {
     hit_state.set_toast_visible(visible);
+}
+
+#[tauri::command]
+fn set_dock_style(hit_state: State<'_, DockHitState>, style: DockStyle) {
+    hit_state.set_dock_style(style);
 }
 
 fn position_window_top(window: &WebviewWindow) {
@@ -101,6 +175,7 @@ pub fn run() {
     let watch_pinned = Arc::clone(&hit_state.pinned);
     let watch_dragging = Arc::clone(&hit_state.dragging_files);
     let watch_toast = Arc::clone(&hit_state.toast_visible);
+    let watch_style = Arc::clone(&hit_state.dock_style);
     let event_dragging = Arc::clone(&hit_state.dragging_files);
     let event_expanded = Arc::clone(&is_expanded);
 
@@ -116,6 +191,7 @@ pub fn run() {
             set_collapsed_width,
             set_dock_pinned,
             set_toast_visible,
+            set_dock_style,
             media::get_media_state,
             media::media_toggle_play_pause,
             media::media_next,
@@ -216,22 +292,13 @@ pub fn run() {
                     let is_pinned = watch_pinned.load(Ordering::Relaxed);
                     let is_dragging = watch_dragging.load(Ordering::Relaxed);
                     let has_toast = watch_toast.load(Ordering::Relaxed);
+                    let dock_style = DockStyle::from_u8(watch_style.load(Ordering::Relaxed));
+                    let collapsed_w =
+                        f64::from_bits(watch_collapsed_width.load(Ordering::Relaxed));
 
-                    let (hit_w, hit_h) = if currently_expanded {
-                        let expanded_h = if has_toast {
-                            EXPANDED_TOAST_HIT_H
-                        } else {
-                            EXPANDED_HIT_H
-                        };
-                        (EXPANDED_HIT_W, expanded_h)
-                    } else {
-                        let collapsed_w =
-                            f64::from_bits(watch_collapsed_width.load(Ordering::Relaxed));
-                        (collapsed_w + COLLAPSED_SHOULDER_PAD, COLLAPSED_HIT_H)
-                    };
-
+                    let (hit_w, hit_y, hit_h) =
+                        dock_style.hit_bounds(collapsed_w, currently_expanded, has_toast);
                     let hit_x = (win_w - hit_w) / 2.0;
-                    let hit_y = TOP_DOCK_OFFSET_Y;
 
                     let inside = rel_x >= hit_x
                         && rel_x <= hit_x + hit_w

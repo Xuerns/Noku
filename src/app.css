@@ -196,13 +196,16 @@
   .dock-spring {
     transition:
       background-color 220ms ease,
+      border-color 220ms ease,
       color 220ms ease;
 
     @media (prefers-reduced-motion: no-preference) {
       transition:
         width 500ms cubic-bezier(0.22, 1, 0.36, 1),
         height 440ms cubic-bezier(0.22, 1, 0.36, 1),
+        margin-top 420ms cubic-bezier(0.22, 1, 0.36, 1),
         border-radius 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 260ms ease,
         background-color 340ms ease,
         color 340ms ease;
     }
@@ -212,13 +215,17 @@
         transition:
           width 620ms cubic-bezier(0.16, 1, 0.3, 1),
           height 680ms cubic-bezier(0.16, 1, 0.3, 1),
+          margin-top 460ms cubic-bezier(0.16, 1, 0.3, 1),
           border-radius 640ms cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 280ms ease,
           background-color 380ms ease,
           color 380ms ease;
         transition:
           width 620ms linear(0, 0.012 1.2%, 0.049 2.5%, 0.191 5.5%, 0.562 12.6%, 0.774 17.5%, 0.916 22.8%, 0.992 28.1%, 1.024 33.8%, 1.028 40.2%, 1.016 50.5%, 1.004 65%, 1.001 82%, 1),
           height 700ms linear(0, 0.012 1.2%, 0.049 2.5%, 0.191 5.5%, 0.562 12.6%, 0.774 17.5%, 0.916 22.8%, 0.992 28.1%, 1.024 33.8%, 1.028 40.2%, 1.016 50.5%, 1.004 65%, 1.001 82%, 1),
+          margin-top 460ms cubic-bezier(0.16, 1, 0.3, 1),
           border-radius 660ms cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 280ms ease,
           background-color 380ms ease,
           color 380ms ease;
       }
@@ -226,18 +233,29 @@
   }
 
   .dock-shoulder {
+    transition: opacity 200ms ease;
+
     @media (prefers-reduced-motion: no-preference) {
       transition:
         width 480ms cubic-bezier(0.22, 1, 0.36, 1),
-        height 480ms cubic-bezier(0.22, 1, 0.36, 1);
+        height 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 220ms ease,
+        transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .dock-spring[data-expanded="true"] & {
       @media (prefers-reduced-motion: no-preference) {
         transition:
           width 640ms cubic-bezier(0.16, 1, 0.3, 1),
-          height 640ms cubic-bezier(0.16, 1, 0.3, 1);
+          height 640ms cubic-bezier(0.16, 1, 0.3, 1),
+          opacity 220ms ease,
+          transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
       }
+    }
+
+    .dock-spring[data-style="capsule"] & {
+      opacity: 0;
+      transform: scale(0.5);
     }
   }
 
@@ -286,6 +304,42 @@
       inset-inline: 6px;
       inset-block-end: 0;
       border-block-end: 2px solid var(--dock-fg);
+    }
+  }
+
+  .dock-capsule-tablist {
+    anchor-scope: --active-capsule-tab;
+  }
+
+  .dock-capsule-tab[aria-selected="true"] {
+    color: var(--dock-accent-fg);
+    anchor-name: --active-capsule-tab;
+  }
+
+  .dock-capsule-tablist::before {
+    content: "";
+    position: absolute;
+    position-anchor: --active-capsule-tab;
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    inset-block: 2px;
+    border-radius: 9px;
+    background-color: var(--dock-accent-bg);
+    pointer-events: none;
+    z-index: 0;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: inset 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  @supports not (position-anchor: --active-capsule-tab) {
+    .dock-capsule-tablist::before {
+      content: none;
+    }
+
+    .dock-capsule-tab[aria-selected="true"] {
+      background-color: var(--dock-accent-bg);
     }
   }
 

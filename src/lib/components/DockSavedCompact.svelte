@@ -20,7 +20,7 @@
   });
 </script>
 
-<div class="relative flex h-8 w-full items-center justify-center gap-1.5 px-4">
+<div class="relative flex h-full w-full items-center justify-center gap-1.5 px-4">
   <svg
     class="size-3.5 shrink-0 text-fg"
     viewBox="0 0 24 24"

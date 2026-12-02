@@ -1,7 +1,8 @@
-import type { ThemeMode } from "$lib/types/dock";
+import type { DockStyle, ThemeMode } from "$lib/types/dock";
 
 const THEME_STORAGE_KEY = "color-scheme";
 const DYNAMIC_WIDTH_STORAGE_KEY = "noku.dock.dynamic_width";
+const DOCK_STYLE_STORAGE_KEY = "noku.dock.style";
 
 function readStoredTheme(): ThemeMode {
   if (typeof window === "undefined") {
@@ -29,6 +30,19 @@ function readStoredDynamicWidth(): boolean {
   return true;
 }
 
+function readStoredDockStyle(): DockStyle {
+  if (typeof window === "undefined") {
+    return "notch";
+  }
+  try {
+    const raw = window.localStorage.getItem(DOCK_STYLE_STORAGE_KEY);
+    if (raw === "capsule" || raw === "notch") {
+      return raw;
+    }
+  } catch {}
+  return "notch";
+}
+
 function readSystemScheme(): "light" | "dark" {
   if (typeof window === "undefined") {
     return "dark";
@@ -53,6 +67,7 @@ export function createDockPreferences() {
   let theme = $state<ThemeMode>(readStoredTheme());
   let systemScheme = $state<"light" | "dark">(readSystemScheme());
   let dynamicWidth = $state<boolean>(readStoredDynamicWidth());
+  let dockStyle = $state<DockStyle>(readStoredDockStyle());
 
   function setTheme(mode: ThemeMode) {
     theme = mode;
@@ -79,6 +94,16 @@ export function createDockPreferences() {
     } catch {}
   }
 
+  function setDockStyle(style: DockStyle) {
+    dockStyle = style;
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      window.localStorage.setItem(DOCK_STYLE_STORAGE_KEY, style);
+    } catch {}
+  }
+
   function mount(): () => void {
     if (typeof window === "undefined") {
       return () => {};
@@ -97,6 +122,8 @@ export function createDockPreferences() {
         syncColorSchemeMeta(next);
       } else if (event.key === DYNAMIC_WIDTH_STORAGE_KEY) {
         dynamicWidth = readStoredDynamicWidth();
+      } else if (event.key === DOCK_STYLE_STORAGE_KEY) {
+        dockStyle = readStoredDockStyle();
       }
     };
 
@@ -119,8 +146,12 @@ export function createDockPreferences() {
     get dynamicWidth() {
       return dynamicWidth;
     },
+    get dockStyle() {
+      return dockStyle;
+    },
     setTheme,
     setDynamicWidth,
+    setDockStyle,
     mount,
   };
 }

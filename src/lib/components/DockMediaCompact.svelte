@@ -36,7 +36,7 @@
   });
 </script>
 
-<div class="relative flex h-8 w-full items-center gap-2.5 px-4">
+<div class="relative flex h-full w-full items-center gap-2.5 px-4">
   <div class="size-5 shrink-0 overflow-hidden rounded-[5px] bg-surface">
     {#if media.thumbnail}
       <img

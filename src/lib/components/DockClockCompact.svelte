@@ -40,7 +40,7 @@
   });
 </script>
 
-<div class="relative flex h-8 w-full items-center justify-center px-5">
+<div class="relative flex h-full w-full items-center justify-center px-5">
   <span class="font-mono text-[12px] leading-none font-bold tabular-nums tracking-[0.03em] text-fg">
     {timeText}
   </span>
