@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   formatBytes,
   formatSavingsDelta,
+  isResizePreset,
   isTargetFormat,
   TARGET_FORMATS,
   type ConvertBatchSummary,
@@ -10,13 +11,15 @@ import {
   type ConvertProgressEvent,
   type InspectedImage,
   type InspectResult,
+  type ResizePreset,
   type SavedNotice,
   type TargetFormat,
 } from "$lib/types/converter";
 
 const FORMAT_STORAGE_KEY = "noku.converter.target_format";
 const QUALITY_STORAGE_KEY = "noku.converter.quality";
-const TOAST_DURATION_MS = 6500;
+const RESIZE_STORAGE_KEY = "noku.converter.resize_preset";
+const TOAST_DURATION_MS = 5000;
 
 function readStoredFormat(): TargetFormat {
   if (typeof window === "undefined") {
@@ -42,6 +45,19 @@ function readStoredQuality(): number {
     }
   } catch {}
   return 85;
+}
+
+function readStoredResizePreset(): ResizePreset {
+  if (typeof window === "undefined") {
+    return "original";
+  }
+  try {
+    const raw = window.localStorage.getItem(RESIZE_STORAGE_KEY);
+    if (isResizePreset(raw)) {
+      return raw;
+    }
+  } catch {}
+  return "original";
 }
 
 function buildSavedNotice(id: number, summary: ConvertBatchSummary): SavedNotice {
@@ -74,6 +90,7 @@ function buildSavedNotice(id: number, summary: ConvertBatchSummary): SavedNotice
     compactText,
     primaryOutputPath: summary.primaryOutputPath,
     failedCount: summary.failed,
+    durationMs: TOAST_DURATION_MS,
   };
 }
 
@@ -87,6 +104,7 @@ export function createConverterController(
   let skippedCount = $state(0);
   let targetFormat = $state<TargetFormat>(readStoredFormat());
   let quality = $state<number>(readStoredQuality());
+  let resizePreset = $state<ResizePreset>(readStoredResizePreset());
   let progress = $state<ConvertProgressEvent>({
     completed: 0,
     total: 0,
@@ -98,6 +116,8 @@ export function createConverterController(
   let noticeCounter = 0;
   let noticeTimer: number | undefined;
   let noticePaused = false;
+  let noticeStartedAt = 0;
+  let noticeRemainingMs = TOAST_DURATION_MS;
   let dialogOpen = false;
 
   function syncPinnedState() {
@@ -115,22 +135,25 @@ export function createConverterController(
     }
   }
 
-  function scheduleNoticeDismiss() {
+  function scheduleNoticeDismiss(delayMs: number) {
     clearNoticeTimer();
     if (noticePaused || !savedNotice) {
       return;
     }
+    const safeDelay = Math.max(150, delayMs);
+    noticeStartedAt = Date.now();
+    noticeRemainingMs = safeDelay;
     noticeTimer = window.setTimeout(() => {
       savedNotice = null;
       noticeTimer = undefined;
-    }, TOAST_DURATION_MS);
+    }, safeDelay);
   }
 
   function showSavedNotice(summary: ConvertBatchSummary) {
     noticeCounter += 1;
     savedNotice = buildSavedNotice(noticeCounter, summary);
     noticePaused = false;
-    scheduleNoticeDismiss();
+    scheduleNoticeDismiss(TOAST_DURATION_MS);
   }
 
   function dismissSavedNotice() {
@@ -139,13 +162,21 @@ export function createConverterController(
   }
 
   function pauseSavedNotice() {
+    if (noticePaused || !savedNotice) {
+      return;
+    }
     noticePaused = true;
+    const elapsed = Math.max(0, Date.now() - noticeStartedAt);
+    noticeRemainingMs = Math.max(150, noticeRemainingMs - elapsed);
     clearNoticeTimer();
   }
 
   function resumeSavedNotice() {
+    if (!noticePaused || !savedNotice) {
+      return;
+    }
     noticePaused = false;
-    scheduleNoticeDismiss();
+    scheduleNoticeDismiss(noticeRemainingMs);
   }
 
   function setTargetFormat(next: TargetFormat) {
@@ -167,6 +198,16 @@ export function createConverterController(
     }
     try {
       window.localStorage.setItem(QUALITY_STORAGE_KEY, String(clamped));
+    } catch {}
+  }
+
+  function setResizePreset(next: ResizePreset) {
+    resizePreset = next;
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      window.localStorage.setItem(RESIZE_STORAGE_KEY, next);
     } catch {}
   }
 
@@ -341,7 +382,7 @@ export function createConverterController(
         primaryOutputPath: `${firstStem}.${targetFormat}`,
         outputFolderName: "Preview",
       });
-      status = "ready";
+      clearQueue();
       return;
     }
 
@@ -351,6 +392,7 @@ export function createConverterController(
           paths: items.map((item) => item.path),
           targetFormat,
           quality,
+          resizePreset,
         },
       });
 
@@ -358,10 +400,18 @@ export function createConverterController(
         showSavedNotice(summary);
       }
 
-      if (summary.failed > 0 && summary.succeeded === 0) {
+      if (summary.failed === 0 && summary.succeeded > 0) {
+        clearQueue();
+      } else if (summary.failed > 0 && summary.succeeded === 0) {
         errorMessage =
           summary.results.find((r) => r.error)?.error ?? "Conversion failed";
       } else if (summary.failed > 0) {
+        const failedPaths = new Set(
+          summary.results
+            .filter((r) => r.error !== null)
+            .map((r) => r.sourcePath)
+        );
+        items = items.filter((item) => failedPaths.has(item.path));
         errorMessage = `${summary.failed} file${summary.failed === 1 ? "" : "s"} failed to convert`;
       }
     } catch (err) {
@@ -378,6 +428,21 @@ export function createConverterController(
       return;
     }
     await invoke("reveal_converted_file", { path }).catch(() => {});
+  }
+
+  async function copyOutput(path: string | null): Promise<boolean> {
+    if (!path) {
+      return false;
+    }
+    if (!isTauriRuntime) {
+      return true;
+    }
+    try {
+      await invoke("copy_converted_image", { path });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function removeItem(id: string) {
@@ -483,6 +548,9 @@ export function createConverterController(
     get quality() {
       return quality;
     },
+    get resizePreset() {
+      return resizePreset;
+    },
     get progress() {
       return progress;
     },
@@ -495,10 +563,12 @@ export function createConverterController(
     mount,
     setTargetFormat,
     setQuality,
+    setResizePreset,
     pickFiles,
     ingestBrowserFiles,
     convert,
     revealOutput,
+    copyOutput,
     removeItem,
     clearQueue,
     setDraggingOver,

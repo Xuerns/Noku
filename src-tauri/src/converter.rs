@@ -1,3 +1,4 @@
+use arboard::{Clipboard, ImageData};
 use base64::Engine as _;
 use image::codecs::avif::AvifEncoder;
 use image::codecs::bmp::BmpEncoder;
@@ -13,6 +14,7 @@ use image::{
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::{Cursor, Write};
@@ -217,12 +219,24 @@ pub struct InspectResult {
     pub skipped: Vec<SkippedFile>,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum ResizePreset {
+    #[default]
+    Original,
+    Max1920,
+    Max1280,
+    Half,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConvertRequest {
     pub paths: Vec<String>,
     pub target_format: TargetFormat,
     pub quality: u8,
+    #[serde(default)]
+    pub resize_preset: ResizePreset,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -412,6 +426,36 @@ fn composite_rgba_on_white(rgba: &RgbaImage) -> RgbImage {
         }
     }
     rgb
+}
+
+pub fn apply_resize_preset(image: DynamicImage, preset: ResizePreset) -> DynamicImage {
+    let (width, height) = (image.width(), image.height());
+    match preset {
+        ResizePreset::Original => image,
+        ResizePreset::Max1920 => {
+            if width <= 1920 && height <= 1920 {
+                image
+            } else {
+                image.resize(1920, 1920, FilterType::Lanczos3)
+            }
+        }
+        ResizePreset::Max1280 => {
+            if width <= 1280 && height <= 1280 {
+                image
+            } else {
+                image.resize(1280, 1280, FilterType::Lanczos3)
+            }
+        }
+        ResizePreset::Half => {
+            let next_w = (width / 2).max(1);
+            let next_h = (height / 2).max(1);
+            if next_w == width && next_h == height {
+                image
+            } else {
+                image.resize_exact(next_w, next_h, FilterType::Lanczos3)
+            }
+        }
+    }
 }
 
 fn resize_for_ico(image: &DynamicImage) -> RgbaImage {
@@ -652,6 +696,7 @@ fn convert_single_path(
     path_str: &str,
     target_format: TargetFormat,
     quality: u8,
+    resize_preset: ResizePreset,
 ) -> ConvertedItemResult {
     let path = PathBuf::from(path_str);
     let file_name = file_name_from_path(&path);
@@ -671,7 +716,7 @@ fn convert_single_path(
     let source_bytes = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
 
     let decoded = match decode_image_with_format(&path) {
-        Ok((image, _)) => image,
+        Ok((image, _)) => apply_resize_preset(image, resize_preset),
         Err(err) => {
             return ConvertedItemResult {
                 source_path: path_str.to_string(),
@@ -865,6 +910,7 @@ pub async fn convert_images(
 
     let target_format = request.target_format;
     let quality = request.quality;
+    let resize_preset = request.resize_preset;
     let initial_completed = unauthorized_results.len();
 
     let mut results = tauri::async_runtime::spawn_blocking(move || {
@@ -873,7 +919,7 @@ pub async fn convert_images(
             authorized_paths
                 .par_iter()
                 .map(|path| {
-                    let result = convert_single_path(path, target_format, quality);
+                    let result = convert_single_path(path, target_format, quality, resize_preset);
                     let completed = completed_counter.fetch_add(1, Ordering::Relaxed) + 1;
                     let _ = app.emit(
                         "convert-progress",
@@ -952,6 +998,39 @@ pub fn reveal_converted_file(
     app.opener()
         .reveal_item_in_dir(target)
         .map_err(|err| format!("Failed to reveal file in folder: {err}"))
+}
+
+#[tauri::command]
+pub async fn copy_converted_image(
+    access: State<'_, ConverterAccessState>,
+    path: String,
+) -> Result<(), String> {
+    let target = PathBuf::from(&path);
+    if is_unc_or_network_path(&target) {
+        return Err(String::from("Network paths are not supported"));
+    }
+    if !access.is_output_authorized(&target) {
+        return Err(String::from("Output path is not authorized"));
+    }
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let (decoded, _) = decode_image_with_format(&target)?;
+        let rgba = decoded.to_rgba8();
+        let width = rgba.width() as usize;
+        let height = rgba.height() as usize;
+        let raw = rgba.into_raw();
+        let mut clipboard =
+            Clipboard::new().map_err(|err| format!("Failed to access clipboard: {err}"))?;
+        clipboard
+            .set_image(ImageData {
+                width,
+                height,
+                bytes: Cow::Owned(raw),
+            })
+            .map_err(|err| format!("Failed to copy image to clipboard: {err}"))
+    })
+    .await
+    .map_err(|err| format!("Clipboard task failed: {err}"))?
 }
 
 #[cfg(test)]
@@ -1125,5 +1204,28 @@ mod tests {
         assert!(access.is_output_authorized(&output));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resizes_images_according_to_preset_without_upscaling() {
+        let large = make_sample_rgba(3840, 2160);
+        let original = apply_resize_preset(large.clone(), ResizePreset::Original);
+        assert_eq!((original.width(), original.height()), (3840, 2160));
+
+        let hd = apply_resize_preset(large.clone(), ResizePreset::Max1920);
+        assert_eq!((hd.width(), hd.height()), (1920, 1080));
+
+        let mid = apply_resize_preset(large.clone(), ResizePreset::Max1280);
+        assert_eq!((mid.width(), mid.height()), (1280, 720));
+
+        let half = apply_resize_preset(large, ResizePreset::Half);
+        assert_eq!((half.width(), half.height()), (1920, 1080));
+
+        let small = make_sample_rgba(800, 600);
+        let not_upscaled = apply_resize_preset(small.clone(), ResizePreset::Max1920);
+        assert_eq!((not_upscaled.width(), not_upscaled.height()), (800, 600));
+
+        let small_half = apply_resize_preset(small, ResizePreset::Half);
+        assert_eq!((small_half.width(), small_half.height()), (400, 300));
     }
 }

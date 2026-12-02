@@ -343,7 +343,60 @@
     transform: scaleY(0.75);
   }
 
+  .vinyl-disc {
+    transform-box: view-box;
+    transform-origin: 55px 55px;
+  }
+
+  .lyric-track {
+    will-change: transform;
+  }
+
+  .lyric-line {
+    transition:
+      opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 260ms ease;
+  }
+
+  .plain-lyrics-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      black 14%,
+      black 86%,
+      transparent 100%
+    );
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .toast-timer-bar {
+    transform-origin: left center;
+    animation: toast-countdown var(--toast-duration, 5000ms) linear forwards;
+  }
+
+  .dock-toast:hover .toast-timer-bar {
+    animation-play-state: paused;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    .lyric-track {
+      transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .vinyl-disc {
+      animation: vinyl-spin 14s linear infinite;
+      animation-play-state: paused;
+
+      &[data-playing="true"] {
+        animation-play-state: running;
+      }
+    }
+
     .eq-bar-1 {
       animation: eq-bounce-1 740ms ease-in-out infinite;
     }
@@ -549,5 +602,23 @@
   }
   65% {
     transform: scaleY(0.3);
+  }
+}
+
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }

@@ -1,11 +1,14 @@
 <script lang="ts">
   import {
+    computeResizedDimensions,
     formatBytes,
+    RESIZE_PRESETS,
     supportsQualityForFormat,
     TARGET_FORMATS,
     type ConverterStatus,
     type ConvertProgressEvent,
     type InspectedImage,
+    type ResizePreset,
     type TargetFormat,
   } from "$lib/types/converter";
 
@@ -16,10 +19,12 @@
     skippedCount: number;
     targetFormat: TargetFormat;
     quality: number;
+    resizePreset: ResizePreset;
     progress: ConvertProgressEvent;
     errorMessage: string | null;
     onSelectFormat: (format: TargetFormat) => void;
     onChangeQuality: (quality: number) => void;
+    onSelectResize: (preset: ResizePreset) => void;
     onPickFiles: (replace?: boolean) => void;
     onBrowserFiles: (files: FileList, replace?: boolean) => void;
     onConvert: () => void;
@@ -33,10 +38,12 @@
     skippedCount,
     targetFormat,
     quality,
+    resizePreset,
     progress,
     errorMessage,
     onSelectFormat,
     onChangeQuality,
+    onSelectResize,
     onPickFiles,
     onBrowserFiles,
     onConvert,
@@ -79,8 +86,18 @@
     }
     if (items.length === 1) {
       const item = items[0];
-      const dims =
-        item.width > 0 && item.height > 0 ? `${item.width}x${item.height}` : "";
+      let dims = "";
+      if (item.width > 0 && item.height > 0) {
+        const next = computeResizedDimensions(
+          item.width,
+          item.height,
+          resizePreset
+        );
+        dims =
+          next.width !== item.width || next.height !== item.height
+            ? `${item.width}x${item.height} -> ${next.width}x${next.height}`
+            : `${item.width}x${item.height}`;
+      }
       return [dims, item.sourceFormat, formatBytes(item.sizeBytes)]
         .filter(Boolean)
         .join(" · ");
@@ -274,30 +291,51 @@
       </div>
     {/if}
 
-    <div class="flex items-center justify-between gap-4">
+    <div class="flex items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-2.5">
+        <div
+          role="radiogroup"
+          aria-label="Resize preset"
+          class="flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-dock p-0.5"
+        >
+          {#each RESIZE_PRESETS as preset (preset.id)}
+            {@const selected = resizePreset === preset.id}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={isConverting}
+              class={`rounded-[4px] px-1.5 py-1 font-mono text-[10px] leading-none font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg disabled:pointer-events-none disabled:opacity-40 ${
+                selected
+                  ? "bg-surface text-fg"
+                  : "text-fg-subtle hover:not-disabled:text-fg"
+              }`}
+              onclick={() => onSelectResize(preset.id)}
+            >
+              {preset.label}
+            </button>
+          {/each}
+        </div>
+
         {#if showQuality}
-          <label
-            for="converter-quality-range"
-            class="shrink-0 text-[11px] leading-none font-medium text-fg-muted"
-          >
-            Quality
-          </label>
-          <input
-            id="converter-quality-range"
-            type="range"
-            class="media-seek w-28"
-            min={10}
-            max={100}
-            step={5}
-            value={quality}
-            disabled={isConverting}
-            style={`--slider-progress: ${((quality - 10) / 90) * 100}%`}
-            oninput={handleQualityInput}
-          />
-          <span class="w-14 shrink-0 font-mono text-[11px] leading-none tabular-nums text-fg-subtle">
-            {targetFormat === "webp" && quality >= 100 ? "Lossless" : `${quality}%`}
-          </span>
+          <div class="flex items-center gap-1.5">
+            <input
+              id="converter-quality-range"
+              type="range"
+              aria-label="Output quality"
+              class="media-seek w-20"
+              min={10}
+              max={100}
+              step={5}
+              value={quality}
+              disabled={isConverting}
+              style={`--slider-progress: ${((quality - 10) / 90) * 100}%`}
+              oninput={handleQualityInput}
+            />
+            <span class="w-11 shrink-0 font-mono text-[10px] leading-none tabular-nums text-fg-subtle">
+              {targetFormat === "webp" && quality >= 100 ? "Lossless" : `${quality}%`}
+            </span>
+          </div>
         {:else}
           <span class="truncate text-[11px] leading-none text-fg-subtle">
             {formatHint}
@@ -308,7 +346,7 @@
       {#if hasItems}
         <button
           type="button"
-          class="shrink-0 rounded-lg bg-accent px-4 py-1.5 text-[12px] leading-none font-medium text-accent-fg transition-colors duration-150 hover:not-disabled:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:pointer-events-none disabled:opacity-40"
+          class="shrink-0 rounded-lg bg-accent px-3.5 py-1.5 text-[12px] leading-none font-medium text-accent-fg transition-colors duration-150 hover:not-disabled:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:pointer-events-none disabled:opacity-40"
           disabled={isConverting || isInspecting}
           onclick={onConvert}
         >

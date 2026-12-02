@@ -14,6 +14,20 @@ export interface TargetFormatOption {
   supportsQuality: boolean;
 }
 
+export type ResizePreset = "original" | "max1920" | "max1280" | "half";
+
+export interface ResizePresetOption {
+  id: ResizePreset;
+  label: string;
+}
+
+export const RESIZE_PRESETS: readonly ResizePresetOption[] = [
+  { id: "original", label: "Orig" },
+  { id: "max1920", label: "1920" },
+  { id: "max1280", label: "1280" },
+  { id: "half", label: "50%" },
+];
+
 export const TARGET_FORMATS: readonly TargetFormatOption[] = [
   { id: "webp", label: "WebP", supportsQuality: true },
   { id: "png", label: "PNG", supportsQuality: false },
@@ -101,6 +115,7 @@ export interface SavedNotice {
   compactText: string;
   primaryOutputPath: string | null;
   failedCount: number;
+  durationMs: number;
 }
 
 export type ConverterStatus = "idle" | "inspecting" | "ready" | "converting";
@@ -133,6 +148,35 @@ export function formatSavingsDelta(sourceBytes: number, outputBytes: number): st
 
 export function isTargetFormat(value: string | null): value is TargetFormat {
   return TARGET_FORMATS.some((format) => format.id === value);
+}
+
+export function isResizePreset(value: string | null): value is ResizePreset {
+  return RESIZE_PRESETS.some((preset) => preset.id === value);
+}
+
+export function computeResizedDimensions(
+  width: number,
+  height: number,
+  preset: ResizePreset
+): { width: number; height: number } {
+  if (width <= 0 || height <= 0 || preset === "original") {
+    return { width, height };
+  }
+  if (preset === "half") {
+    return {
+      width: Math.max(1, Math.floor(width / 2)),
+      height: Math.max(1, Math.floor(height / 2)),
+    };
+  }
+  const maxSide = preset === "max1920" ? 1920 : 1280;
+  if (width <= maxSide && height <= maxSide) {
+    return { width, height };
+  }
+  const ratio = Math.min(maxSide / width, maxSide / height);
+  return {
+    width: Math.max(1, Math.round(width * ratio)),
+    height: Math.max(1, Math.round(height * ratio)),
+  };
 }
 
 export function supportsQualityForFormat(format: TargetFormat): boolean {

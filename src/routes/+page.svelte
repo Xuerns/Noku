@@ -11,6 +11,7 @@
   import DockSavedToast from "$lib/components/DockSavedToast.svelte";
   import DockSettingsPanel from "$lib/components/DockSettingsPanel.svelte";
   import { createConverterController } from "$lib/stores/converter.svelte";
+  import { createLyricsController } from "$lib/stores/lyrics.svelte";
   import {
     createMediaController,
     type PreviewMediaMode,
@@ -32,9 +33,34 @@
   let browserDragDepth = 0;
 
   const mediaController = createMediaController(isTauriRuntime);
+  const lyricsController = createLyricsController(isTauriRuntime);
   const preferences = createDockPreferences();
   const converterController = createConverterController(isTauriRuntime, () => {
     activeTab = "convert";
+  });
+
+  let activeLyricLine = $derived(
+    lyricsController.showLyrics
+      ? lyricsController.activeLineText(mediaController.currentPositionMs)
+      : null
+  );
+
+  let activeLyricIndex = $derived(
+    lyricsController.activeLineIndex(mediaController.currentPositionMs)
+  );
+
+  $effect(() => {
+    const visible = Boolean(
+      expanded && converterController.savedNotice && !converterController.isDraggingOver
+    );
+    if (!isTauriRuntime) {
+      return;
+    }
+    invoke("set_toast_visible", { visible }).catch(() => {});
+  });
+
+  $effect(() => {
+    lyricsController.syncTrack(mediaController.state);
   });
 
   let collapsedWidth = $derived(
@@ -188,6 +214,7 @@
           <DockMediaCompact
             media={mediaController.state}
             currentPositionMs={mediaController.currentPositionMs}
+            {activeLyricLine}
             onNaturalWidth={handleCompactWidth}
           />
         {:else}
@@ -223,6 +250,11 @@
               media={mediaController.state}
               currentPositionMs={mediaController.currentPositionMs}
               progressPercent={mediaController.progressPercent}
+              lyrics={lyricsController.state}
+              lyricsLoading={lyricsController.loading}
+              showLyrics={lyricsController.showLyrics}
+              {activeLyricIndex}
+              onToggleLyrics={lyricsController.toggleLyrics}
               onTogglePlayPause={mediaController.togglePlayPause}
               onNext={mediaController.next}
               onPrevious={mediaController.previous}
@@ -244,10 +276,12 @@
               skippedCount={converterController.skippedCount}
               targetFormat={converterController.targetFormat}
               quality={converterController.quality}
+              resizePreset={converterController.resizePreset}
               progress={converterController.progress}
               errorMessage={converterController.errorMessage}
               onSelectFormat={converterController.setTargetFormat}
               onChangeQuality={converterController.setQuality}
+              onSelectResize={converterController.setResizePreset}
               onPickFiles={converterController.pickFiles}
               onBrowserFiles={converterController.ingestBrowserFiles}
               onConvert={converterController.convert}
@@ -303,23 +337,27 @@
               </div>
             </div>
           {/if}
-
-          {#if converterController.savedNotice && !converterController.isDraggingOver}
-            <DockSavedToast
-              notice={converterController.savedNotice}
-              canReveal={isTauriRuntime}
-              onOpenFolder={() =>
-                converterController.revealOutput(
-                  converterController.savedNotice?.primaryOutputPath ?? null
-                )}
-              onDismiss={converterController.dismissSavedNotice}
-              onPause={converterController.pauseSavedNotice}
-              onResume={converterController.resumeSavedNotice}
-            />
-          {/if}
         </div>
       </div>
     </div>
+
+    {#if expanded && converterController.savedNotice && !converterController.isDraggingOver}
+      <DockSavedToast
+        notice={converterController.savedNotice}
+        canReveal={isTauriRuntime}
+        onCopyImage={() =>
+          converterController.copyOutput(
+            converterController.savedNotice?.primaryOutputPath ?? null
+          )}
+        onOpenFolder={() =>
+          converterController.revealOutput(
+            converterController.savedNotice?.primaryOutputPath ?? null
+          )}
+        onDismiss={converterController.dismissSavedNotice}
+        onPause={converterController.pauseSavedNotice}
+        onResume={converterController.resumeSavedNotice}
+      />
+    {/if}
   </section>
 
   {#if !isTauriRuntime}

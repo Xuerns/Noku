@@ -4,6 +4,7 @@
   interface Props {
     notice: SavedNotice;
     canReveal: boolean;
+    onCopyImage: () => Promise<boolean>;
     onOpenFolder: () => void;
     onDismiss: () => void;
     onPause: () => void;
@@ -13,17 +14,37 @@
   let {
     notice,
     canReveal,
+    onCopyImage,
     onOpenFolder,
     onDismiss,
     onPause,
     onResume,
   }: Props = $props();
+
+  let copied = $state(false);
+  let copyResetTimer: number | undefined;
+
+  async function handleCopy() {
+    const ok = await onCopyImage();
+    if (!ok) {
+      return;
+    }
+    copied = true;
+    if (copyResetTimer !== undefined) {
+      window.clearTimeout(copyResetTimer);
+    }
+    copyResetTimer = window.setTimeout(() => {
+      copied = false;
+      copyResetTimer = undefined;
+    }, 1500);
+  }
 </script>
 
 <div
   role="status"
   aria-live="polite"
-  class="pointer-events-auto absolute inset-x-5 bottom-3 z-30 flex items-center justify-between gap-3 rounded-xl border border-fg bg-dock px-3.5 py-2.5"
+  class="dock-toast pointer-events-auto absolute top-[calc(100%+8px)] left-1/2 z-30 flex w-[560px] -translate-x-1/2 items-center justify-between gap-3 overflow-hidden rounded-xl border border-line-strong bg-dock px-3.5 py-2.5 text-fg"
+  style={`--toast-duration: ${notice.durationMs}ms`}
   onpointerenter={onPause}
   onpointerleave={onResume}
 >
@@ -52,6 +73,16 @@
   </div>
 
   <div class="flex shrink-0 items-center gap-1.5">
+    {#if notice.primaryOutputPath}
+      <button
+        type="button"
+        class="rounded-md border border-line bg-surface-subtle px-2.5 py-1.5 text-[11px] leading-none font-medium text-fg transition-colors duration-150 hover:border-line-strong hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg"
+        onclick={handleCopy}
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+    {/if}
+
     {#if canReveal && notice.primaryOutputPath}
       <button
         type="button"
@@ -83,4 +114,11 @@
       </svg>
     </button>
   </div>
+
+  {#key notice.id}
+    <div
+      class="toast-timer-bar pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-accent"
+      aria-hidden="true"
+    ></div>
+  {/key}
 </div>

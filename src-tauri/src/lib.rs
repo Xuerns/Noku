@@ -1,4 +1,5 @@
 mod converter;
+mod lyrics;
 mod media;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -13,12 +14,14 @@ const COLLAPSED_SHOULDER_PAD: f64 = 24.0;
 const COLLAPSED_HIT_H: f64 = 38.0;
 const EXPANDED_HIT_W: f64 = 700.0;
 const EXPANDED_HIT_H: f64 = 204.0;
+const EXPANDED_TOAST_HIT_H: f64 = 262.0;
 const TOP_DOCK_OFFSET_Y: f64 = 0.0;
 
 struct DockHitState {
     collapsed_width: Arc<AtomicU64>,
     pinned: Arc<AtomicBool>,
     dragging_files: Arc<AtomicBool>,
+    toast_visible: Arc<AtomicBool>,
 }
 
 impl DockHitState {
@@ -27,6 +30,7 @@ impl DockHitState {
             collapsed_width: Arc::new(AtomicU64::new(DEFAULT_COLLAPSED_W.to_bits())),
             pinned: Arc::new(AtomicBool::new(false)),
             dragging_files: Arc::new(AtomicBool::new(false)),
+            toast_visible: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -43,6 +47,10 @@ impl DockHitState {
     fn set_pinned(&self, pinned: bool) {
         self.pinned.store(pinned, Ordering::Relaxed);
     }
+
+    fn set_toast_visible(&self, visible: bool) {
+        self.toast_visible.store(visible, Ordering::Relaxed);
+    }
 }
 
 #[tauri::command]
@@ -53,6 +61,11 @@ fn set_collapsed_width(hit_state: State<'_, DockHitState>, width: f64) {
 #[tauri::command]
 fn set_dock_pinned(hit_state: State<'_, DockHitState>, pinned: bool) {
     hit_state.set_pinned(pinned);
+}
+
+#[tauri::command]
+fn set_toast_visible(hit_state: State<'_, DockHitState>, visible: bool) {
+    hit_state.set_toast_visible(visible);
 }
 
 fn position_window_top(window: &WebviewWindow) {
@@ -86,6 +99,7 @@ pub fn run() {
     let watch_collapsed_width = Arc::clone(&hit_state.collapsed_width);
     let watch_pinned = Arc::clone(&hit_state.pinned);
     let watch_dragging = Arc::clone(&hit_state.dragging_files);
+    let watch_toast = Arc::clone(&hit_state.toast_visible);
     let event_dragging = Arc::clone(&hit_state.dragging_files);
     let event_expanded = Arc::clone(&is_expanded);
 
@@ -94,20 +108,24 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(hit_state)
         .manage(media::MediaController::new())
+        .manage(lyrics::LyricsCache::new())
         .manage(converter::ConverterAccessState::new())
         .invoke_handler(tauri::generate_handler![
             set_collapsed_width,
             set_dock_pinned,
+            set_toast_visible,
             media::get_media_state,
             media::media_toggle_play_pause,
             media::media_next,
             media::media_previous,
             media::media_seek,
+            lyrics::get_track_lyrics,
             converter::pick_image_files,
             converter::clear_authorized_inputs,
             converter::inspect_images,
             converter::convert_images,
-            converter::reveal_converted_file
+            converter::reveal_converted_file,
+            converter::copy_converted_image
         ])
         .setup(move |app| {
             let controller = app.state::<media::MediaController>();
@@ -185,9 +203,15 @@ pub fn run() {
                     let currently_expanded = watch_expanded.load(Ordering::Relaxed);
                     let is_pinned = watch_pinned.load(Ordering::Relaxed);
                     let is_dragging = watch_dragging.load(Ordering::Relaxed);
+                    let has_toast = watch_toast.load(Ordering::Relaxed);
 
                     let (hit_w, hit_h) = if currently_expanded {
-                        (EXPANDED_HIT_W, EXPANDED_HIT_H)
+                        let expanded_h = if has_toast {
+                            EXPANDED_TOAST_HIT_H
+                        } else {
+                            EXPANDED_HIT_H
+                        };
+                        (EXPANDED_HIT_W, expanded_h)
                     } else {
                         let collapsed_w =
                             f64::from_bits(watch_collapsed_width.load(Ordering::Relaxed));

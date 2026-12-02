@@ -4,14 +4,19 @@
   interface Props {
     media: MediaState;
     currentPositionMs: number;
+    activeLyricLine?: string | null;
     onNaturalWidth?: (width: number) => void;
   }
 
-  let { media, currentPositionMs, onNaturalWidth }: Props = $props();
+  let { media, currentPositionMs, activeLyricLine = null, onNaturalWidth }: Props = $props();
 
   let mirrorEl = $state<HTMLDivElement | null>(null);
 
-  let displayTitle = $derived(media.title || media.artist);
+  let displayTitle = $derived(
+    media.isPlaying && activeLyricLine
+      ? activeLyricLine
+      : media.title || media.artist
+  );
   let formattedTime = $derived(
     media.durationMs > 0 ? formatMediaTime(currentPositionMs) : ""
   );
