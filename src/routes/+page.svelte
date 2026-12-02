@@ -11,6 +11,7 @@
   import DockSavedCompact from "$lib/components/DockSavedCompact.svelte";
   import DockSavedToast from "$lib/components/DockSavedToast.svelte";
   import DockSettingsPanel from "$lib/components/DockSettingsPanel.svelte";
+  import DockWallpaperPanel from "$lib/components/DockWallpaperPanel.svelte";
   import { createClipboardController } from "$lib/stores/clipboard.svelte";
   import { createConverterController } from "$lib/stores/converter.svelte";
   import { createLyricsController } from "$lib/stores/lyrics.svelte";
@@ -19,7 +20,8 @@
     type PreviewMediaMode,
   } from "$lib/stores/media.svelte";
   import { createDockPreferences } from "$lib/stores/preferences.svelte";
-  import type { DockTabId } from "$lib/types/dock";
+  import { createWallpaperController } from "$lib/stores/wallpaper.svelte";
+  import { getDockExpandedDimensions, type DockTabId } from "$lib/types/dock";
 
   const DEFAULT_COLLAPSED_WIDTH = 340;
   const MIN_DYNAMIC_WIDTH = 104;
@@ -36,14 +38,16 @@
 
   const mediaController = createMediaController(isTauriRuntime);
   const lyricsController = createLyricsController(isTauriRuntime);
-  const preferences = createDockPreferences();
+  const preferences = createDockPreferences(isTauriRuntime);
   const converterController = createConverterController(isTauriRuntime, () => {
     activeTab = "convert";
   });
   const clipboardController = createClipboardController(isTauriRuntime);
+  const wallpaperController = createWallpaperController(isTauriRuntime);
 
   let dockPinned = $derived(
     converterController.needsPin ||
+      wallpaperController.needsPin ||
       (activeTab === "clipboard" && clipboardController.needsPin)
   );
 
@@ -90,12 +94,24 @@
 
   let isCapsule = $derived(preferences.dockStyle === "capsule");
 
+  let expandedDimensions = $derived(
+    getDockExpandedDimensions(activeTab, preferences.dockStyle)
+  );
+
   $effect(() => {
     const width = collapsedWidth;
     if (!isTauriRuntime) {
       return;
     }
     invoke("set_collapsed_width", { width }).catch(() => {});
+  });
+
+  $effect(() => {
+    const { width, height } = expandedDimensions;
+    if (!isTauriRuntime) {
+      return;
+    }
+    invoke("set_expanded_size", { width, height }).catch(() => {});
   });
 
   $effect(() => {
@@ -106,22 +122,36 @@
     invoke("set_dock_style", { style }).catch(() => {});
   });
 
+  $effect(() => {
+    if (activeTab === "wallpaper") {
+      wallpaperController.ensureLoaded();
+    }
+  });
+
   onMount(() => {
     if (!isTauriRuntime) {
       document.documentElement.dataset.preview = "browser";
     }
 
     let unlistenHover: (() => void) | undefined;
+    let unlistenOpenTab: (() => void) | undefined;
     const stopMedia = mediaController.mount();
     const stopPreferences = preferences.mount();
     const stopConverter = converterController.mount();
     const stopClipboard = clipboardController.mount();
+    const stopWallpaper = wallpaperController.mount();
 
     if (isTauriRuntime) {
       listen<boolean>("dock-hover", (event) => {
         expanded = event.payload;
       }).then((unlisten) => {
         unlistenHover = unlisten;
+      });
+
+      listen<DockTabId>("dock-open-tab", (event) => {
+        activeTab = event.payload;
+      }).then((unlisten) => {
+        unlistenOpenTab = unlisten;
       });
     }
 
@@ -130,7 +160,9 @@
       stopPreferences();
       stopConverter();
       stopClipboard();
+      stopWallpaper();
       unlistenHover?.();
+      unlistenOpenTab?.();
       if (isTauriRuntime) {
         invoke("set_dock_pinned", { pinned: false }).catch(() => {});
       }
@@ -200,12 +232,12 @@
 
 <main class="pointer-events-none grid h-screen w-screen items-start justify-items-center">
   <section
-    class={`group dock-spring pointer-events-auto relative w-[var(--dock-collapsed-w)] overflow-visible bg-dock text-dock ${
+    class={`group dock-spring pointer-events-auto relative w-[var(--dock-collapsed-w)] overflow-visible bg-dock text-dock data-[expanded=true]:h-[var(--dock-expanded-h)] data-[expanded=true]:w-[var(--dock-expanded-w)] ${
       isCapsule
-        ? "mt-[10px] h-[34px] rounded-[17px] border border-line-strong data-[expanded=true]:h-[212px] data-[expanded=true]:w-[696px] data-[expanded=true]:rounded-[20px] data-[expanded=true]:bg-dock data-[expanded=true]:text-dock"
-        : "mt-0 h-8 rounded-b-[16px] border-0 data-[expanded=true]:h-[192px] data-[expanded=true]:w-[680px] data-[expanded=true]:rounded-b-[26px] data-[expanded=true]:bg-dock-expanded data-[expanded=true]:text-dock-expanded"
+        ? "mt-[10px] h-[34px] rounded-[17px] border border-line-strong data-[expanded=true]:rounded-[20px] data-[expanded=true]:bg-dock data-[expanded=true]:text-dock"
+        : "mt-0 h-8 rounded-b-[16px] border-0 data-[expanded=true]:rounded-b-[26px] data-[expanded=true]:bg-dock-expanded data-[expanded=true]:text-dock-expanded"
     }`}
-    style={`--dock-collapsed-w: ${collapsedWidth}px`}
+    style={`--dock-collapsed-w: ${collapsedWidth}px; --dock-expanded-w: ${expandedDimensions.width}px; --dock-expanded-h: ${expandedDimensions.height}px`}
     data-expanded={expanded}
     data-style={preferences.dockStyle}
     aria-label="Noku Dock"
@@ -376,6 +408,42 @@
 
           <div
             role="tabpanel"
+            aria-labelledby="dock-tab-wallpaper"
+            class="[grid-area:1/1] min-h-0 min-w-0 overflow-hidden"
+            hidden={activeTab !== "wallpaper"}
+          >
+            <DockWallpaperPanel
+              {isTauriRuntime}
+              directory={wallpaperController.directory}
+              directoryName={wallpaperController.directoryName}
+              items={wallpaperController.items}
+              totalItems={wallpaperController.totalItems}
+              page={wallpaperController.page}
+              pageSize={wallpaperController.pageSize}
+              totalPages={wallpaperController.totalPages}
+              sort={wallpaperController.sort}
+              activePath={wallpaperController.activePath}
+              fitMode={wallpaperController.fitMode}
+              selectedItem={wallpaperController.selectedItem}
+              previewUrl={wallpaperController.previewUrl}
+              previewLoading={wallpaperController.previewLoading}
+              loading={wallpaperController.loading}
+              applyingPath={wallpaperController.applyingPath}
+              errorMessage={wallpaperController.errorMessage}
+              statusMessage={wallpaperController.statusMessage}
+              onPickDirectory={wallpaperController.pickDirectory}
+              onOpenDirectory={wallpaperController.openDirectory}
+              onRefresh={wallpaperController.refresh}
+              onSelectSort={wallpaperController.setSort}
+              onGoToPage={wallpaperController.goToPage}
+              onSelectItem={wallpaperController.selectItem}
+              onSelectFitMode={wallpaperController.setFitMode}
+              onApplyWallpaper={wallpaperController.applyWallpaper}
+            />
+          </div>
+
+          <div
+            role="tabpanel"
             aria-labelledby="dock-tab-settings"
             class="[grid-area:1/1] min-h-0 min-w-0 overflow-hidden"
             hidden={activeTab !== "settings"}
@@ -385,9 +453,13 @@
               systemScheme={preferences.systemScheme}
               dynamicWidth={preferences.dynamicWidth}
               dockStyle={preferences.dockStyle}
+              autostart={preferences.autostart}
+              autostartPending={preferences.autostartPending}
+              autostartError={preferences.autostartError}
               onSelectTheme={preferences.setTheme}
               onChangeDynamicWidth={preferences.setDynamicWidth}
               onSelectDockStyle={preferences.setDockStyle}
+              onChangeAutostart={preferences.setAutostart}
             />
           </div>
 

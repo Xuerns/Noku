@@ -1,4 +1,4 @@
-export type DockTabId = "media" | "convert" | "clipboard" | "settings";
+export type DockTabId = "media" | "convert" | "clipboard" | "wallpaper" | "settings";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -9,9 +9,34 @@ export interface DockTabItem {
   label: string;
 }
 
+export interface DockExpandedDimensions {
+  width: number;
+  height: number;
+}
+
 export const DOCK_TABS: readonly DockTabItem[] = [
   { id: "media", label: "Media" },
   { id: "convert", label: "Convert" },
   { id: "clipboard", label: "Clipboard" },
+  { id: "wallpaper", label: "Wallpaper" },
   { id: "settings", label: "Settings" },
 ];
+
+export function getDockExpandedDimensions(
+  tab: DockTabId,
+  style: DockStyle
+): DockExpandedDimensions {
+  if (tab === "wallpaper") {
+    return style === "capsule"
+      ? { width: 836, height: 388 }
+      : { width: 820, height: 368 };
+  }
+  if (tab === "settings") {
+    return style === "capsule"
+      ? { width: 696, height: 258 }
+      : { width: 680, height: 238 };
+  }
+  return style === "capsule"
+    ? { width: 696, height: 212 }
+    : { width: 680, height: 192 };
+}

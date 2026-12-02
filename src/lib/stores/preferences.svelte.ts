@@ -1,8 +1,11 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { DockStyle, ThemeMode } from "$lib/types/dock";
 
 const THEME_STORAGE_KEY = "color-scheme";
 const DYNAMIC_WIDTH_STORAGE_KEY = "noku.dock.dynamic_width";
 const DOCK_STYLE_STORAGE_KEY = "noku.dock.style";
+const AUTOSTART_PREVIEW_STORAGE_KEY = "noku.dock.autostart_preview";
 
 function readStoredTheme(): ThemeMode {
   if (typeof window === "undefined") {
@@ -63,11 +66,26 @@ function syncColorSchemeMeta(mode: ThemeMode) {
   meta.setAttribute("content", mode === "system" ? "light dark" : mode);
 }
 
-export function createDockPreferences() {
+function readStoredAutostartPreview(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  try {
+    return window.localStorage.getItem(AUTOSTART_PREVIEW_STORAGE_KEY) === "true";
+  } catch {}
+  return false;
+}
+
+export function createDockPreferences(isTauriRuntime: boolean) {
   let theme = $state<ThemeMode>(readStoredTheme());
   let systemScheme = $state<"light" | "dark">(readSystemScheme());
   let dynamicWidth = $state<boolean>(readStoredDynamicWidth());
   let dockStyle = $state<DockStyle>(readStoredDockStyle());
+  let autostart = $state<boolean>(
+    isTauriRuntime ? false : readStoredAutostartPreview()
+  );
+  let autostartPending = $state(false);
+  let autostartError = $state<string | null>(null);
 
   function setTheme(mode: ThemeMode) {
     theme = mode;
@@ -104,12 +122,57 @@ export function createDockPreferences() {
     } catch {}
   }
 
+  async function setAutostart(enabled: boolean) {
+    autostartError = null;
+    if (!isTauriRuntime) {
+      autostart = enabled;
+      try {
+        window.localStorage.setItem(
+          AUTOSTART_PREVIEW_STORAGE_KEY,
+          String(enabled)
+        );
+      } catch {}
+      return;
+    }
+
+    const previous = autostart;
+    autostart = enabled;
+    autostartPending = true;
+    try {
+      const actual = await invoke<boolean>("set_autostart_enabled", {
+        enabled,
+      });
+      autostart = actual;
+    } catch (err) {
+      autostart = previous;
+      autostartError = err instanceof Error ? err.message : String(err);
+    } finally {
+      autostartPending = false;
+    }
+  }
+
   function mount(): () => void {
     if (typeof window === "undefined") {
       return () => {};
     }
 
     syncColorSchemeMeta(theme);
+
+    let unlistenAutostart: (() => void) | undefined;
+    if (isTauriRuntime) {
+      invoke<boolean>("get_autostart_enabled")
+        .then((enabled) => {
+          autostart = enabled;
+        })
+        .catch(() => {});
+
+      listen<boolean>("autostart-changed", (event) => {
+        autostart = event.payload;
+        autostartError = null;
+      }).then((unlisten) => {
+        unlistenAutostart = unlisten;
+      });
+    }
 
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handleMediaChange = (event: MediaQueryListEvent) => {
@@ -133,6 +196,7 @@ export function createDockPreferences() {
     return () => {
       mediaQuery.removeEventListener("change", handleMediaChange);
       window.removeEventListener("storage", handleStorage);
+      unlistenAutostart?.();
     };
   }
 
@@ -149,9 +213,19 @@ export function createDockPreferences() {
     get dockStyle() {
       return dockStyle;
     },
+    get autostart() {
+      return autostart;
+    },
+    get autostartPending() {
+      return autostartPending;
+    },
+    get autostartError() {
+      return autostartError;
+    },
     setTheme,
     setDynamicWidth,
     setDockStyle,
+    setAutostart,
     mount,
   };
 }

@@ -6,9 +6,13 @@
     systemScheme: "light" | "dark";
     dynamicWidth: boolean;
     dockStyle: DockStyle;
+    autostart: boolean;
+    autostartPending: boolean;
+    autostartError: string | null;
     onSelectTheme: (mode: ThemeMode) => void;
     onChangeDynamicWidth: (enabled: boolean) => void;
     onSelectDockStyle: (style: DockStyle) => void;
+    onChangeAutostart: (enabled: boolean) => void;
   }
 
   let {
@@ -16,9 +20,13 @@
     systemScheme,
     dynamicWidth,
     dockStyle,
+    autostart,
+    autostartPending,
+    autostartError,
     onSelectTheme,
     onChangeDynamicWidth,
     onSelectDockStyle,
+    onChangeAutostart,
   }: Props = $props();
 
   const styleOptions: readonly { id: DockStyle; label: string }[] = [
@@ -38,6 +46,11 @@
   function handleDynamicChange(event: Event) {
     const target = event.currentTarget as HTMLInputElement;
     onChangeDynamicWidth(target.checked);
+  }
+
+  function handleAutostartChange(event: Event) {
+    const target = event.currentTarget as HTMLInputElement;
+    onChangeAutostart(target.checked);
   }
 
   function handleStyleKeydown(event: KeyboardEvent) {
@@ -259,6 +272,41 @@
         class="dock-switch"
         checked={dynamicWidth}
         onchange={handleDynamicChange}
+      />
+    </div>
+  </label>
+
+  <label
+    for="autostart-switch"
+    class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-3.5 py-1"
+  >
+    <div class="min-w-0">
+      <span class="block text-[12px] leading-snug font-medium text-fg">
+        Launch at startup
+      </span>
+      <span class="block truncate text-[10.5px] leading-snug text-fg-subtle">
+        {#if autostartError}
+          {autostartError}
+        {:else if autostart}
+          Starts automatically in the system tray on sign-in
+        {:else}
+          Manual launch only (runs in system tray, off taskbar)
+        {/if}
+      </span>
+    </div>
+
+    <div class="flex shrink-0 items-center gap-2.5">
+      <span class="font-mono text-[11px] leading-none text-fg-muted">
+        {autostart ? "On" : "Off"}
+      </span>
+      <input
+        id="autostart-switch"
+        type="checkbox"
+        role="switch"
+        class="dock-switch"
+        checked={autostart}
+        disabled={autostartPending}
+        onchange={handleAutostartChange}
       />
     </div>
   </label>

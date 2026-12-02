@@ -2,29 +2,42 @@ mod clipboard;
 mod converter;
 mod lyrics;
 mod media;
+mod tray;
+mod wallpaper;
 
 use serde::Deserialize;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent};
+use tauri::{
+    AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent,
+};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+use tauri_plugin_autostart::MacosLauncher;
 
 const DEFAULT_COLLAPSED_W: f64 = 340.0;
 const MIN_COLLAPSED_W: f64 = 96.0;
 const MAX_COLLAPSED_W: f64 = 680.0;
+const DEFAULT_EXPANDED_W: f64 = 680.0;
+const DEFAULT_EXPANDED_H: f64 = 192.0;
+const MIN_EXPANDED_W: f64 = 320.0;
+const MAX_EXPANDED_W: f64 = 880.0;
+const MIN_EXPANDED_H: f64 = 160.0;
+const MAX_EXPANDED_H: f64 = 420.0;
 const NOTCH_SHOULDER_PAD: f64 = 24.0;
 const NOTCH_COLLAPSED_HIT_H: f64 = 38.0;
-const NOTCH_EXPANDED_HIT_W: f64 = 700.0;
-const NOTCH_EXPANDED_HIT_H: f64 = 204.0;
-const NOTCH_EXPANDED_TOAST_HIT_H: f64 = 262.0;
+const NOTCH_EXPANDED_PAD_W: f64 = 20.0;
+const NOTCH_EXPANDED_PAD_H: f64 = 12.0;
+const NOTCH_TOAST_EXTRA_H: f64 = 58.0;
 const NOTCH_TOP_OFFSET_Y: f64 = 0.0;
 const CAPSULE_COLLAPSED_PAD: f64 = 8.0;
 const CAPSULE_COLLAPSED_HIT_Y: f64 = 8.0;
 const CAPSULE_COLLAPSED_HIT_H: f64 = 38.0;
 const CAPSULE_EXPANDED_HIT_Y: f64 = 6.0;
-const CAPSULE_EXPANDED_HIT_W: f64 = 712.0;
-const CAPSULE_EXPANDED_HIT_H: f64 = 224.0;
-const CAPSULE_EXPANDED_TOAST_HIT_H: f64 = 286.0;
+const CAPSULE_EXPANDED_PAD_W: f64 = 16.0;
+const CAPSULE_EXPANDED_PAD_H: f64 = 12.0;
+const CAPSULE_TOAST_EXTRA_H: f64 = 62.0;
+const TRAY_OPEN_GRACE_TICKS: u8 = 175;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -49,15 +62,22 @@ impl DockStyle {
         }
     }
 
-    fn hit_bounds(self, collapsed_w: f64, expanded: bool, has_toast: bool) -> (f64, f64, f64) {
+    fn hit_bounds(
+        self,
+        collapsed_w: f64,
+        expanded_w: f64,
+        expanded_h: f64,
+        expanded: bool,
+        has_toast: bool,
+    ) -> (f64, f64, f64) {
         match (self, expanded) {
             (Self::Notch, true) => {
-                let hit_h = if has_toast {
-                    NOTCH_EXPANDED_TOAST_HIT_H
-                } else {
-                    NOTCH_EXPANDED_HIT_H
-                };
-                (NOTCH_EXPANDED_HIT_W, NOTCH_TOP_OFFSET_Y, hit_h)
+                let extra = if has_toast { NOTCH_TOAST_EXTRA_H } else { 0.0 };
+                (
+                    expanded_w + NOTCH_EXPANDED_PAD_W,
+                    NOTCH_TOP_OFFSET_Y,
+                    expanded_h + NOTCH_EXPANDED_PAD_H + extra,
+                )
             }
             (Self::Notch, false) => (
                 collapsed_w + NOTCH_SHOULDER_PAD,
@@ -65,12 +85,16 @@ impl DockStyle {
                 NOTCH_COLLAPSED_HIT_H,
             ),
             (Self::Capsule, true) => {
-                let hit_h = if has_toast {
-                    CAPSULE_EXPANDED_TOAST_HIT_H
+                let extra = if has_toast {
+                    CAPSULE_TOAST_EXTRA_H
                 } else {
-                    CAPSULE_EXPANDED_HIT_H
+                    0.0
                 };
-                (CAPSULE_EXPANDED_HIT_W, CAPSULE_EXPANDED_HIT_Y, hit_h)
+                (
+                    expanded_w + CAPSULE_EXPANDED_PAD_W,
+                    CAPSULE_EXPANDED_HIT_Y,
+                    expanded_h + CAPSULE_EXPANDED_PAD_H + extra,
+                )
             }
             (Self::Capsule, false) => (
                 collapsed_w + CAPSULE_COLLAPSED_PAD,
@@ -81,23 +105,37 @@ impl DockStyle {
     }
 }
 
-struct DockHitState {
+pub(crate) struct DockHitState {
     collapsed_width: Arc<AtomicU64>,
+    expanded_width: Arc<AtomicU64>,
+    expanded_height: Arc<AtomicU64>,
     pinned: Arc<AtomicBool>,
     dragging_files: Arc<AtomicBool>,
     toast_visible: Arc<AtomicBool>,
     dock_style: Arc<AtomicU8>,
+    visible: Arc<AtomicBool>,
+    expanded: Arc<AtomicBool>,
+    open_grace_ticks: Arc<AtomicU8>,
 }
 
 impl DockHitState {
     fn new() -> Self {
         Self {
             collapsed_width: Arc::new(AtomicU64::new(DEFAULT_COLLAPSED_W.to_bits())),
+            expanded_width: Arc::new(AtomicU64::new(DEFAULT_EXPANDED_W.to_bits())),
+            expanded_height: Arc::new(AtomicU64::new(DEFAULT_EXPANDED_H.to_bits())),
             pinned: Arc::new(AtomicBool::new(false)),
             dragging_files: Arc::new(AtomicBool::new(false)),
             toast_visible: Arc::new(AtomicBool::new(false)),
             dock_style: Arc::new(AtomicU8::new(DockStyle::default().to_u8())),
+            visible: Arc::new(AtomicBool::new(true)),
+            expanded: Arc::new(AtomicBool::new(false)),
+            open_grace_ticks: Arc::new(AtomicU8::new(0)),
         }
+    }
+
+    pub(crate) fn is_visible(&self) -> bool {
+        self.visible.load(Ordering::Relaxed)
     }
 
     fn set_collapsed_width(&self, width: f64) {
@@ -108,6 +146,23 @@ impl DockHitState {
         };
         self.collapsed_width
             .store(clamped.to_bits(), Ordering::Relaxed);
+    }
+
+    fn set_expanded_size(&self, width: f64, height: f64) {
+        let clamped_w = if width.is_finite() {
+            width.clamp(MIN_EXPANDED_W, MAX_EXPANDED_W)
+        } else {
+            DEFAULT_EXPANDED_W
+        };
+        let clamped_h = if height.is_finite() {
+            height.clamp(MIN_EXPANDED_H, MAX_EXPANDED_H)
+        } else {
+            DEFAULT_EXPANDED_H
+        };
+        self.expanded_width
+            .store(clamped_w.to_bits(), Ordering::Relaxed);
+        self.expanded_height
+            .store(clamped_h.to_bits(), Ordering::Relaxed);
     }
 
     fn set_pinned(&self, pinned: bool) {
@@ -123,9 +178,53 @@ impl DockHitState {
     }
 }
 
+pub(crate) fn show_dock(app: &AppHandle, hit_state: &DockHitState) {
+    hit_state.visible.store(true, Ordering::Relaxed);
+    hit_state.expanded.store(false, Ordering::Relaxed);
+    hit_state.open_grace_ticks.store(0, Ordering::Relaxed);
+    if let Some(window) = app.get_webview_window("main") {
+        position_window_top(&window);
+        let _ = window.set_ignore_cursor_events(true);
+        let _ = window.emit("dock-hover", false);
+        let _ = window.show();
+    }
+}
+
+pub(crate) fn hide_dock(app: &AppHandle, hit_state: &DockHitState) {
+    hit_state.visible.store(false, Ordering::Relaxed);
+    hit_state.expanded.store(false, Ordering::Relaxed);
+    hit_state.open_grace_ticks.store(0, Ordering::Relaxed);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_ignore_cursor_events(true);
+        let _ = window.emit("dock-hover", false);
+        let _ = window.hide();
+    }
+}
+
+pub(crate) fn open_dock_tab(app: &AppHandle, hit_state: &DockHitState, tab: &str) {
+    hit_state.visible.store(true, Ordering::Relaxed);
+    hit_state.expanded.store(true, Ordering::Relaxed);
+    hit_state
+        .open_grace_ticks
+        .store(TRAY_OPEN_GRACE_TICKS, Ordering::Relaxed);
+    if let Some(window) = app.get_webview_window("main") {
+        position_window_top(&window);
+        let _ = window.set_ignore_cursor_events(false);
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit("dock-open-tab", tab);
+        let _ = window.emit("dock-hover", true);
+    }
+}
+
 #[tauri::command]
 fn set_collapsed_width(hit_state: State<'_, DockHitState>, width: f64) {
     hit_state.set_collapsed_width(width);
+}
+
+#[tauri::command]
+fn set_expanded_size(hit_state: State<'_, DockHitState>, width: f64, height: f64) {
+    hit_state.set_expanded_size(width, height);
 }
 
 #[tauri::command]
@@ -169,29 +268,53 @@ fn position_window_top(window: &WebviewWindow) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let is_expanded = Arc::new(AtomicBool::new(false));
     let hit_state = DockHitState::new();
     let watch_collapsed_width = Arc::clone(&hit_state.collapsed_width);
+    let watch_expanded_width = Arc::clone(&hit_state.expanded_width);
+    let watch_expanded_height = Arc::clone(&hit_state.expanded_height);
     let watch_pinned = Arc::clone(&hit_state.pinned);
     let watch_dragging = Arc::clone(&hit_state.dragging_files);
     let watch_toast = Arc::clone(&hit_state.toast_visible);
     let watch_style = Arc::clone(&hit_state.dock_style);
+    let watch_visible = Arc::clone(&hit_state.visible);
+    let watch_expanded = Arc::clone(&hit_state.expanded);
+    let watch_grace = Arc::clone(&hit_state.open_grace_ticks);
     let event_dragging = Arc::clone(&hit_state.dragging_files);
-    let event_expanded = Arc::clone(&is_expanded);
+    let event_expanded = Arc::clone(&hit_state.expanded);
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let state = app.state::<DockHitState>();
+            let tray_state = app.state::<tray::TrayState>();
+            show_dock(app, &state);
+            tray_state.sync_visibility_label(true);
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ));
+
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(hit_state)
+        .manage(tray::TrayState::new())
         .manage(media::MediaController::new())
         .manage(lyrics::LyricsCache::new())
         .manage(converter::ConverterAccessState::new())
         .manage(clipboard::ClipboardManager::new())
+        .manage(wallpaper::WallpaperManager::new())
         .invoke_handler(tauri::generate_handler![
             set_collapsed_width,
+            set_expanded_size,
             set_dock_pinned,
             set_toast_visible,
             set_dock_style,
+            tray::get_autostart_enabled,
+            tray::set_autostart_enabled,
             media::get_media_state,
             media::media_toggle_play_pause,
             media::media_next,
@@ -210,7 +333,12 @@ pub fn run() {
             clipboard::remove_clipboard_item,
             clipboard::clear_clipboard_history,
             clipboard::set_clipboard_paused,
-            clipboard::open_clipboard_url
+            clipboard::open_clipboard_url,
+            wallpaper::pick_wallpaper_directory,
+            wallpaper::get_wallpapers_page,
+            wallpaper::get_wallpaper_preview,
+            wallpaper::apply_wallpaper,
+            wallpaper::open_wallpaper_directory
         ])
         .setup(move |app| {
             let controller = app.state::<media::MediaController>();
@@ -218,6 +346,8 @@ pub fn run() {
 
             let clipboard_manager = app.state::<clipboard::ClipboardManager>();
             clipboard_manager.start(app.handle().clone());
+
+            tray::setup_tray(app.handle())?;
 
             let Some(window) = app.get_webview_window("main") else {
                 return Ok(());
@@ -261,7 +391,6 @@ pub fn run() {
             });
 
             let watch_app = app.handle().clone();
-            let watch_expanded = Arc::clone(&is_expanded);
 
             std::thread::spawn(move || {
                 let mut leave_ticks: u8 = 0;
@@ -272,6 +401,11 @@ pub fn run() {
                     let Some(watch_window) = watch_app.get_webview_window("main") else {
                         break;
                     };
+
+                    if !watch_visible.load(Ordering::Relaxed) {
+                        leave_ticks = 0;
+                        continue;
+                    }
 
                     let Ok(cursor) = watch_window.cursor_position() else {
                         continue;
@@ -295,9 +429,18 @@ pub fn run() {
                     let dock_style = DockStyle::from_u8(watch_style.load(Ordering::Relaxed));
                     let collapsed_w =
                         f64::from_bits(watch_collapsed_width.load(Ordering::Relaxed));
+                    let expanded_w =
+                        f64::from_bits(watch_expanded_width.load(Ordering::Relaxed));
+                    let expanded_h =
+                        f64::from_bits(watch_expanded_height.load(Ordering::Relaxed));
 
-                    let (hit_w, hit_y, hit_h) =
-                        dock_style.hit_bounds(collapsed_w, currently_expanded, has_toast);
+                    let (hit_w, hit_y, hit_h) = dock_style.hit_bounds(
+                        collapsed_w,
+                        expanded_w,
+                        expanded_h,
+                        currently_expanded,
+                        has_toast,
+                    );
                     let hit_x = (win_w - hit_w) / 2.0;
 
                     let inside = rel_x >= hit_x
@@ -307,12 +450,19 @@ pub fn run() {
 
                     if inside || is_dragging {
                         leave_ticks = 0;
+                        watch_grace.store(0, Ordering::Relaxed);
                         if !currently_expanded {
                             watch_expanded.store(true, Ordering::Relaxed);
                             let _ = watch_window.set_ignore_cursor_events(false);
                             let _ = watch_window.emit("dock-hover", true);
                         }
                     } else if currently_expanded && !is_pinned {
+                        let grace = watch_grace.load(Ordering::Relaxed);
+                        if grace > 0 {
+                            watch_grace.store(grace.saturating_sub(1), Ordering::Relaxed);
+                            leave_ticks = 0;
+                            continue;
+                        }
                         leave_ticks = leave_ticks.saturating_add(1);
                         if leave_ticks >= 6 {
                             leave_ticks = 0;
