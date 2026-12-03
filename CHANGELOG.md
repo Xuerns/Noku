@@ -4,6 +4,12 @@ All notable changes to Noku are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Features
+
+* **web:** add standalone static landing page in `web/` with animated hero mascot, faithful interactive Notch and Capsule dock preview (concave shoulders, segmented capsule bar, vinyl media player, and 5-row Settings panel), live Light/Dark/System color-scheme syncing, responsive popover navigation, mascot state showcase, subtle custom scrollbar, and accessible FAQ accordion
+
 ## [0.1.0](https://github.com/Xuerns/Noku/releases/tag/v0.1.0) (2026-12-02)
 
 ### Features
