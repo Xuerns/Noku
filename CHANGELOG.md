@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Features
 
 * **web:** add standalone static landing page in `web/` with animated hero mascot, faithful interactive Notch and Capsule dock preview (concave shoulders, segmented capsule bar, vinyl media player, and 5-row Settings panel), live Light/Dark/System color-scheme syncing, responsive popover navigation, mascot state showcase, subtle custom scrollbar, and accessible FAQ accordion
+* **ci:** add GitHub Pages deployment workflow for `web/` via GitHub Actions
 
 ## [0.1.0](https://github.com/Xuerns/Noku/releases/tag/v0.1.0) (2026-12-02)
 
