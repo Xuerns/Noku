@@ -2,11 +2,16 @@
   <a href="https://github.com/Xuerns/Noku">
     <img src="static/Banner.png" alt="Noku" width="100%" />
   </a>
-  <a href="https://netrauptime.dev" target="_blank">
-     <img src="static/Noku.png" alt="Noku Logo" width="120" />
-   </a>
-   <h1 style="border:none; margin-top: -25px; margin-bottom: -1px;">Noku</h1>
-  <p><strong>A top-screen utility dock for Windows.</strong></p>
+
+  <br />
+
+  <p align="center">
+  <a href="https://github.com/Xuerns/Noku">
+    <img src="src-tauri/icons/128x128.png" alt="Noku Logo" width="76" />
+  </a><br />
+  <strong>Noku</strong><br />
+  A top-screen utility dock for Windows.
+</p>
 
   <p>
     <a href="https://github.com/Xuerns/Noku/actions/workflows/ci.yml"><img src="https://github.com/Xuerns/Noku/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
