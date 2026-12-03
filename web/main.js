@@ -673,7 +673,42 @@ function initFaqAccordion() {
   );
 }
 
+async function initLatestRelease() {
+  try {
+    const response = await fetch("https://api.github.com/repos/Xuerns/Noku/releases/latest", {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) {
+      return;
+    }
+    const release = await response.json();
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const exeAsset =
+      assets.find((asset) => typeof asset.name === "string" && asset.name.endsWith("-setup.exe")) ||
+      assets.find((asset) => typeof asset.name === "string" && asset.name.endsWith(".exe"));
+
+    if (exeAsset && typeof exeAsset.browser_download_url === "string") {
+      document.querySelectorAll("[data-download-exe]").forEach((link) => {
+        link.setAttribute("href", exeAsset.browser_download_url);
+      });
+    }
+
+    if (typeof release.html_url === "string") {
+      document.querySelectorAll("[data-release-notes]").forEach((link) => {
+        link.setAttribute("href", release.html_url);
+      });
+    }
+
+    if (typeof release.tag_name === "string" && release.tag_name.length > 0) {
+      document.querySelectorAll("[data-release-version]").forEach((el) => {
+        el.textContent = release.tag_name;
+      });
+    }
+  } catch {}
+}
+
 initTheme();
 initResponsiveNavbar();
 initDockPlayground();
 initFaqAccordion();
+initLatestRelease();
