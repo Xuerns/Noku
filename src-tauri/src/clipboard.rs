@@ -19,8 +19,11 @@ const MAX_RAW_CF_HTML_BYTES: usize = 1024 * 1024;
 const MAX_IMAGE_DIMENSION: u32 = 8_192;
 const MAX_IMAGE_RAW_BYTES: usize = 64 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_BYTES: usize = 32 * 1024 * 1024;
-const THUMBNAIL_MAX_SIDE: u32 = 96;
-const PREVIEW_MAX_CHARS: usize = 160;
+const THUMBNAIL_MAX_SIDE: u32 = 240;
+const DETAIL_IMAGE_MAX_SIDE: u32 = 960;
+const DETAIL_IMAGE_DIRECT_MAX_BYTES: usize = 2 * 1024 * 1024;
+const DETAIL_TEXT_MAX_CHARS: usize = 32_768;
+const PREVIEW_MAX_CHARS: usize = 360;
 const SELF_WRITE_ECHO_WINDOW_MS: u64 = 1_500;
 const CLIPBOARD_EVENT_NAME: &str = "clipboard-updated";
 
@@ -84,6 +87,34 @@ pub struct ClipboardSnapshot {
     pub items: Vec<ClipboardItemSummary>,
     pub paused: bool,
     pub capacity: usize,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ClipboardItemDetail {
+    pub id: u64,
+    pub kind: ClipboardKind,
+    pub full_text: Option<String>,
+    pub truncated: bool,
+    pub image_data_url: Option<String>,
+}
+
+enum DetailSource {
+    Text {
+        id: u64,
+        plain: String,
+    },
+    Url {
+        id: u64,
+        url: String,
+    },
+    Image {
+        id: u64,
+        png_bytes: Vec<u8>,
+        width: u32,
+        height: u32,
+        thumbnail: String,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -362,6 +393,32 @@ impl ClipboardHistory {
     pub fn summaries(&self) -> Vec<ClipboardItemSummary> {
         self.entries.iter().map(summarize_entry).collect()
     }
+
+    fn detail_source(&self, id: u64) -> Option<DetailSource> {
+        let entry = self.entries.iter().find(|entry| entry.id == id)?;
+        Some(match &entry.payload {
+            StoredPayload::Text { plain, .. } => DetailSource::Text {
+                id: entry.id,
+                plain: plain.clone(),
+            },
+            StoredPayload::Url { url, .. } => DetailSource::Url {
+                id: entry.id,
+                url: url.clone(),
+            },
+            StoredPayload::Image {
+                png_bytes,
+                width,
+                height,
+                thumbnail,
+            } => DetailSource::Image {
+                id: entry.id,
+                png_bytes: png_bytes.clone(),
+                width: *width,
+                height: *height,
+                thumbnail: thumbnail.clone(),
+            },
+        })
+    }
 }
 
 pub struct ClipboardManager {
@@ -413,6 +470,31 @@ impl ClipboardManager {
 #[tauri::command]
 pub fn get_clipboard_state(manager: State<'_, ClipboardManager>) -> ClipboardSnapshot {
     manager.snapshot()
+}
+
+#[tauri::command]
+pub async fn get_clipboard_item_detail(
+    manager: State<'_, ClipboardManager>,
+    id: u64,
+) -> Result<ClipboardItemDetail, String> {
+    let source = {
+        let guard = manager
+            .history
+            .lock()
+            .map_err(|_| String::from("Failed to lock clipboard history"))?;
+        guard
+            .detail_source(id)
+            .ok_or_else(|| String::from("Clipboard item not found"))?
+    };
+
+    match source {
+        DetailSource::Image { .. } => {
+            tauri::async_runtime::spawn_blocking(move || build_item_detail(source))
+                .await
+                .map_err(|err| format!("Clipboard preview task failed: {err}"))
+        }
+        other => Ok(build_item_detail(other)),
+    }
 }
 
 #[tauri::command]
@@ -568,6 +650,87 @@ fn write_payload_to_os(payload: CopyPayload) -> Result<(), String> {
                 .map_err(|err| format!("Failed to copy image to clipboard: {err}"))
         }
     }
+}
+
+fn build_item_detail(source: DetailSource) -> ClipboardItemDetail {
+    match source {
+        DetailSource::Text { id, plain } => {
+            let (text, truncated) = truncate_detail_text(&plain, DETAIL_TEXT_MAX_CHARS);
+            ClipboardItemDetail {
+                id,
+                kind: ClipboardKind::Text,
+                full_text: Some(text),
+                truncated,
+                image_data_url: None,
+            }
+        }
+        DetailSource::Url { id, url } => ClipboardItemDetail {
+            id,
+            kind: ClipboardKind::Url,
+            full_text: Some(url),
+            truncated: false,
+            image_data_url: None,
+        },
+        DetailSource::Image {
+            id,
+            png_bytes,
+            width,
+            height,
+            thumbnail,
+        } => {
+            let image_data_url =
+                encode_detail_image(&png_bytes, width, height).unwrap_or(thumbnail);
+            ClipboardItemDetail {
+                id,
+                kind: ClipboardKind::Image,
+                full_text: None,
+                truncated: false,
+                image_data_url: Some(image_data_url),
+            }
+        }
+    }
+}
+
+fn truncate_detail_text(text: &str, max_chars: usize) -> (String, bool) {
+    let mut iter = text.char_indices();
+    match iter.nth(max_chars) {
+        Some((byte_idx, _)) => (text[..byte_idx].to_string(), true),
+        None => (text.to_string(), false),
+    }
+}
+
+fn encode_detail_image(png_bytes: &[u8], width: u32, height: u32) -> Option<String> {
+    if width <= DETAIL_IMAGE_MAX_SIDE
+        && height <= DETAIL_IMAGE_MAX_SIDE
+        && png_bytes.len() <= DETAIL_IMAGE_DIRECT_MAX_BYTES
+    {
+        return Some(format!(
+            "data:image/png;base64,{}",
+            BASE64_STANDARD.encode(png_bytes)
+        ));
+    }
+
+    let decoded = image::load_from_memory_with_format(png_bytes, ImageFormat::Png).ok()?;
+    let preview = decoded
+        .thumbnail(DETAIL_IMAGE_MAX_SIDE, DETAIL_IMAGE_MAX_SIDE)
+        .to_rgba8();
+
+    let mut out_png = Vec::new();
+    let encoder =
+        PngEncoder::new_with_quality(&mut out_png, CompressionType::Fast, PngFilterType::Sub);
+    encoder
+        .write_image(
+            preview.as_raw(),
+            preview.width(),
+            preview.height(),
+            ExtendedColorType::Rgba8,
+        )
+        .ok()?;
+
+    Some(format!(
+        "data:image/png;base64,{}",
+        BASE64_STANDARD.encode(&out_png)
+    ))
 }
 
 fn summarize_entry(entry: &ClipboardEntry) -> ClipboardItemSummary {
@@ -1361,5 +1524,60 @@ mod tests {
 
         let (plain, _) = history.prepare_copy(id, true, 30).unwrap();
         assert!(matches!(plain, CopyPayload::PlainText(ref s) if s == "const x = 1;"));
+    }
+
+    #[test]
+    fn builds_full_detail_for_text_url_and_image() {
+        let mut history = ClipboardHistory::new(20, MAX_TOTAL_IMAGE_BYTES);
+        let text_id = history
+            .push_text(String::from("line 1\nline 2\nline 3"), None, 10)
+            .unwrap();
+        let url_id = history
+            .push_text(String::from("https://github.com/Xuerns/Noku"), None, 20)
+            .unwrap();
+        let img_id = history
+            .push_encoded_image(
+                vec![1, 2, 3, 4],
+                120,
+                40,
+                String::from("data:image/png;base64,thumb"),
+                30,
+            )
+            .unwrap();
+
+        let text_detail = build_item_detail(history.detail_source(text_id).unwrap());
+        assert_eq!(text_detail.kind, ClipboardKind::Text);
+        assert_eq!(
+            text_detail.full_text.as_deref(),
+            Some("line 1\nline 2\nline 3")
+        );
+        assert!(!text_detail.truncated);
+
+        let url_detail = build_item_detail(history.detail_source(url_id).unwrap());
+        assert_eq!(url_detail.kind, ClipboardKind::Url);
+        assert_eq!(
+            url_detail.full_text.as_deref(),
+            Some("https://github.com/Xuerns/Noku")
+        );
+
+        let img_detail = build_item_detail(history.detail_source(img_id).unwrap());
+        assert_eq!(img_detail.kind, ClipboardKind::Image);
+        assert!(
+            img_detail
+                .image_data_url
+                .as_deref()
+                .is_some_and(|url| url.starts_with("data:image/png;base64,"))
+        );
+    }
+
+    #[test]
+    fn truncates_detail_text_at_char_boundary() {
+        let (out, truncated) = truncate_detail_text("abcdef", 4);
+        assert_eq!(out, "abcd");
+        assert!(truncated);
+
+        let (exact, exact_truncated) = truncate_detail_text("abcd", 4);
+        assert_eq!(exact, "abcd");
+        assert!(!exact_truncated);
     }
 }

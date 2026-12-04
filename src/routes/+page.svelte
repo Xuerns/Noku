@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { dev } from "$app/environment";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { MASCOT } from "$lib/assets/mascot";
@@ -446,23 +447,29 @@
             <DockClipboardPanel
               items={clipboardController.items}
               filteredItems={clipboardController.filteredItems}
+              selectedItem={clipboardController.selectedItem}
+              selectedDetail={clipboardController.selectedDetail}
+              detailLoading={clipboardController.detailLoading}
               totalCount={clipboardController.items.length}
               capacity={clipboardController.capacity}
               paused={clipboardController.paused}
               filter={clipboardController.filter}
               copiedItemId={clipboardController.copiedItemId}
-              copiedPlain={clipboardController.copiedPlain}
+              copyAnnouncement={clipboardController.copyAnnouncement}
+              previewEnabled={clipboardController.previewEnabled}
               scratchpadOpen={clipboardController.scratchpadOpen}
               scratchpadText={clipboardController.scratchpadText}
               scratchpadCopied={clipboardController.scratchpadCopied}
               nowMs={clipboardController.nowMs}
               errorMessage={clipboardController.errorMessage}
               onSelectFilter={clipboardController.setFilter}
+              onSelectItem={clipboardController.selectItem}
               onCopyItem={clipboardController.copyItem}
               onRemoveItem={clipboardController.removeItem}
               onClearHistory={clipboardController.clearHistory}
               onTogglePaused={clipboardController.togglePaused}
               onOpenUrl={clipboardController.openUrl}
+              onTogglePreview={clipboardController.togglePreview}
               onToggleScratchpad={clipboardController.toggleScratchpad}
               onScratchpadInput={clipboardController.setScratchpadText}
               onScratchpadFocusChange={clipboardController.setScratchpadFocused}
@@ -525,7 +532,7 @@
               onChangeDynamicWidth={preferences.setDynamicWidth}
               onSelectDockStyle={preferences.setDockStyle}
               onChangeAutostart={preferences.setAutostart}
-              onReplayWelcome={welcomeController.replay}
+              onReplayWelcome={dev ? welcomeController.replay : undefined}
               onOpenGithub={openGithubRepo}
             />
           </div>

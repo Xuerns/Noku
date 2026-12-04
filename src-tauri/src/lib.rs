@@ -369,6 +369,7 @@ pub fn run() {
             converter::reveal_converted_file,
             converter::copy_converted_image,
             clipboard::get_clipboard_state,
+            clipboard::get_clipboard_item_detail,
             clipboard::copy_clipboard_item,
             clipboard::copy_scratchpad_text,
             clipboard::remove_clipboard_item,

@@ -8,10 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Features
 
-* **web:** add standalone static landing page in `web/` with animated hero mascot, faithful interactive Notch and Capsule dock preview (concave shoulders, segmented capsule bar, vinyl media player, and 5-row Settings panel), direct Windows installer download synced with GitHub Releases API, live Light/Dark/System color-scheme syncing, responsive popover navigation, mascot state showcase, subtle custom scrollbar, and accessible FAQ accordion
-* **ci:** add GitHub Pages deployment workflow for `web/` via GitHub Actions
+* **clipboard:** redesign clipboard tab with expanded layout, full-width 3-line text rows, wide aspect-preserving image thumbnails, toggleable edge-to-edge image preview pane via `get_clipboard_item_detail`, and a toggleable full-height `Scratchpad` side pane
+* **web:** link landing page download buttons directly to the Windows installer release asset
 
-## [0.1.0](https://github.com/Xuerns/Noku/releases/tag/v0.1.0) (2026-12-02)
+### Bug Fixes
+
+* **clipboard:** rename clipboard item `Plain` action button to `Copy` for all item types and show accented `Copied` checkmark feedback with accessible status announcements
+* **settings:** hide `Replay welcome` button in production builds while keeping it available during development
+
+## [0.1.0](https://github.com/Xuerns/Noku/releases/tag/v0.1.0) (2026-12-03)
 
 ### Features
 
@@ -25,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 * **ui:** add flat purple brand accent across dock controls, hide visual scrollbars while keeping scroll active, and integrate mascot expressions across Media, Convert, Clipboard, Wallpaper, Settings About/GitHub footer, drag overlay, saved toast, and idle clock states
 * **power:** add Windows low-battery detection via `GetSystemPowerStatus` to show the tired mascot and battery percentage in the collapsed dock when unplugged at or below 20%
 * **installer:** add branded Windows NSIS installer and crying-mascot uninstaller graphics and icon
+* **web:** add standalone static landing page in `web/` with animated hero mascot, faithful interactive Notch and Capsule dock preview (concave shoulders, segmented capsule bar, vinyl media player, and 5-row Settings panel), GitHub Releases API sync, live Light/Dark/System color-scheme syncing, responsive popover navigation, mascot state showcase, subtle custom scrollbar, and accessible FAQ accordion
+* **ci:** add GitHub Pages deployment workflow for `web/` via GitHub Actions
 
 ### Bug Fixes
 
