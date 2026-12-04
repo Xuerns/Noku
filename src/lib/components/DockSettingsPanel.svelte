@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dev } from "$app/environment";
   import { MASCOT } from "$lib/assets/mascot";
   import type { DockStyle, ThemeMode } from "$lib/types/dock";
 
@@ -14,7 +15,7 @@
     onChangeDynamicWidth: (enabled: boolean) => void;
     onSelectDockStyle: (style: DockStyle) => void;
     onChangeAutostart: (enabled: boolean) => void;
-    onReplayWelcome: () => void;
+    onReplayWelcome?: () => void;
     onOpenGithub: () => void;
   }
 
@@ -335,13 +336,15 @@
     </div>
 
     <div class="flex shrink-0 items-center gap-1.5">
-      <button
-        type="button"
-        class="rounded-md border border-line bg-dock px-2.5 py-1 text-[11px] leading-none font-medium text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg"
-        onclick={onReplayWelcome}
-      >
-        Replay welcome
-      </button>
+      {#if dev && onReplayWelcome}
+        <button
+          type="button"
+          class="rounded-md border border-line bg-dock px-2.5 py-1 text-[11px] leading-none font-medium text-fg-muted transition-colors duration-150 hover:bg-surface-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg"
+          onclick={onReplayWelcome}
+        >
+          Replay welcome
+        </button>
+      {/if}
       <button
         type="button"
         class="rounded-md bg-accent px-2.5 py-1 text-[11px] leading-none font-medium text-accent-fg transition-colors duration-150 hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg"

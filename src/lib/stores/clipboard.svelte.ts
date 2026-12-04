@@ -10,7 +10,7 @@ const SCRATCHPAD_TEXT_KEY = "noku.scratchpad.text";
 const SCRATCHPAD_OPEN_KEY = "noku.scratchpad.open";
 const MAX_SCRATCHPAD_CHARS = 16_384;
 const SCRATCHPAD_SAVE_DEBOUNCE_MS = 250;
-const COPY_FEEDBACK_MS = 1200;
+const COPY_FEEDBACK_MS = 1500;
 
 const PREVIEW_IMAGE_THUMB =
   "data:image/svg+xml;utf8," +
@@ -113,7 +113,7 @@ export function createClipboardController(isTauriRuntime: boolean) {
   let capacity = $state(20);
   let filter = $state<ClipboardFilter>("all");
   let copiedItemId = $state<number | null>(null);
-  let copiedPlain = $state(false);
+  let copyAnnouncement = $state("");
   let scratchpadOpen = $state<boolean>(readStoredScratchpadOpen());
   let scratchpadText = $state<string>(readStoredScratchpadText());
   let scratchpadFocused = $state(false);
@@ -123,6 +123,7 @@ export function createClipboardController(isTauriRuntime: boolean) {
   let copyResetTimer: number | undefined;
   let scratchpadCopyTimer: number | undefined;
   let scratchpadSaveTimer: number | undefined;
+  let lastCopyAnnouncement = "";
 
   let filteredItems = $derived(
     filter === "all" ? items : items.filter((item) => item.kind === filter)
@@ -157,27 +158,44 @@ export function createClipboardController(isTauriRuntime: boolean) {
     capacity = snapshot.capacity;
   }
 
-  function triggerItemCopiedFeedback(id: number, plainText: boolean) {
+  function announceCopied() {
+    let message = "Copied";
+    if (message === lastCopyAnnouncement) {
+      message = `${message}\u00A0`;
+    }
+    lastCopyAnnouncement = message;
+    copyAnnouncement = message;
+  }
+
+  function clearAnnouncementIfIdle() {
+    if (copiedItemId === null && !scratchpadCopied) {
+      copyAnnouncement = "";
+    }
+  }
+
+  function triggerItemCopiedFeedback(id: number) {
     copiedItemId = id;
-    copiedPlain = plainText;
+    announceCopied();
     if (copyResetTimer !== undefined) {
       window.clearTimeout(copyResetTimer);
     }
     copyResetTimer = window.setTimeout(() => {
       copiedItemId = null;
-      copiedPlain = false;
       copyResetTimer = undefined;
+      clearAnnouncementIfIdle();
     }, COPY_FEEDBACK_MS);
   }
 
   function triggerScratchpadCopiedFeedback() {
     scratchpadCopied = true;
+    announceCopied();
     if (scratchpadCopyTimer !== undefined) {
       window.clearTimeout(scratchpadCopyTimer);
     }
     scratchpadCopyTimer = window.setTimeout(() => {
       scratchpadCopied = false;
       scratchpadCopyTimer = undefined;
+      clearAnnouncementIfIdle();
     }, COPY_FEEDBACK_MS);
   }
 
@@ -185,7 +203,7 @@ export function createClipboardController(isTauriRuntime: boolean) {
     filter = next;
   }
 
-  async function copyItem(id: number, plainText = false): Promise<boolean> {
+  async function copyItem(id: number): Promise<boolean> {
     errorMessage = null;
     if (!isTauriRuntime) {
       const target = items.find((item) => item.id === id);
@@ -201,13 +219,13 @@ export function createClipboardController(isTauriRuntime: boolean) {
       };
       items = [promoted, ...items.filter((item) => item.id !== id)];
       nowMs = Date.now();
-      triggerItemCopiedFeedback(id, plainText);
+      triggerItemCopiedFeedback(id);
       return true;
     }
 
     try {
-      await invoke("copy_clipboard_item", { id, plainText });
-      triggerItemCopiedFeedback(id, plainText);
+      await invoke("copy_clipboard_item", { id, plainText: false });
+      triggerItemCopiedFeedback(id);
       return true;
     } catch (err) {
       errorMessage =
@@ -418,8 +436,8 @@ export function createClipboardController(isTauriRuntime: boolean) {
     get copiedItemId() {
       return copiedItemId;
     },
-    get copiedPlain() {
-      return copiedPlain;
+    get copyAnnouncement() {
+      return copyAnnouncement;
     },
     get scratchpadOpen() {
       return scratchpadOpen;

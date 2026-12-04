@@ -11,6 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 * **web:** add standalone static landing page in `web/` with animated hero mascot, faithful interactive Notch and Capsule dock preview (concave shoulders, segmented capsule bar, vinyl media player, and 5-row Settings panel), direct Windows installer download synced with GitHub Releases API, live Light/Dark/System color-scheme syncing, responsive popover navigation, mascot state showcase, subtle custom scrollbar, and accessible FAQ accordion
 * **ci:** add GitHub Pages deployment workflow for `web/` via GitHub Actions
 
+### Bug Fixes
+
+* **clipboard:** rename clipboard item `Plain` action button to `Copy` for all item types and show accented `Copied` checkmark feedback with accessible status announcements
+* **settings:** hide `Replay welcome` button in production builds while keeping it available during development
+
 ## [0.1.0](https://github.com/Xuerns/Noku/releases/tag/v0.1.0) (2026-12-02)
 
 ### Features

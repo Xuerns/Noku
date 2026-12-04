@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { dev } from "$app/environment";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { MASCOT } from "$lib/assets/mascot";
@@ -451,7 +452,7 @@
               paused={clipboardController.paused}
               filter={clipboardController.filter}
               copiedItemId={clipboardController.copiedItemId}
-              copiedPlain={clipboardController.copiedPlain}
+              copyAnnouncement={clipboardController.copyAnnouncement}
               scratchpadOpen={clipboardController.scratchpadOpen}
               scratchpadText={clipboardController.scratchpadText}
               scratchpadCopied={clipboardController.scratchpadCopied}
@@ -525,7 +526,7 @@
               onChangeDynamicWidth={preferences.setDynamicWidth}
               onSelectDockStyle={preferences.setDockStyle}
               onChangeAutostart={preferences.setAutostart}
-              onReplayWelcome={welcomeController.replay}
+              onReplayWelcome={dev ? welcomeController.replay : undefined}
               onOpenGithub={openGithubRepo}
             />
           </div>
