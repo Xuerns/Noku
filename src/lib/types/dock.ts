@@ -31,6 +31,11 @@ export function getDockExpandedDimensions(
       ? { width: 836, height: 388 }
       : { width: 820, height: 368 };
   }
+  if (tab === "clipboard") {
+    return style === "capsule"
+      ? { width: 816, height: 356 }
+      : { width: 800, height: 336 };
+  }
   if (tab === "settings") {
     return style === "capsule"
       ? { width: 696, height: 324 }

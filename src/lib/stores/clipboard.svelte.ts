@@ -2,12 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   ClipboardFilter,
+  ClipboardItemDetail,
   ClipboardItemSummary,
   ClipboardSnapshot,
 } from "$lib/types/clipboard";
 
 const SCRATCHPAD_TEXT_KEY = "noku.scratchpad.text";
 const SCRATCHPAD_OPEN_KEY = "noku.scratchpad.open";
+const PREVIEW_ENABLED_KEY = "noku.clipboard.preview";
 const MAX_SCRATCHPAD_CHARS = 16_384;
 const SCRATCHPAD_SAVE_DEBOUNCE_MS = 250;
 const COPY_FEEDBACK_MS = 1500;
@@ -15,8 +17,41 @@ const COPY_FEEDBACK_MS = 1500;
 const PREVIEW_IMAGE_THUMB =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="#27272e"/><rect x="14" y="18" width="68" height="44" rx="4" fill="#3a3a45"/><circle cx="32" cy="34" r="7" fill="#d4d4dc"/><path d="M18 58 38 40 54 52 66 42 78 58Z" fill="#71717a"/><rect x="14" y="70" width="44" height="6" rx="2" fill="#52525b"/></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240"><rect width="640" height="240" fill="#18181f"/><rect x="28" y="28" width="584" height="184" rx="12" fill="#23232e" stroke="#363646" stroke-width="2"/><circle cx="72" cy="70" r="14" fill="#7c5cff"/><rect x="102" y="58" width="220" height="12" rx="4" fill="#e4e4ec"/><rect x="102" y="78" width="140" height="8" rx="3" fill="#71717a"/><rect x="58" y="114" width="524" height="72" rx="8" fill="#1b1b24"/><rect x="76" y="132" width="320" height="10" rx="3" fill="#a1a1aa"/><rect x="76" y="152" width="440" height="10" rx="3" fill="#52525b"/></svg>'
   );
+
+const PREVIEW_DETAILS: Readonly<Record<number, ClipboardItemDetail>> = {
+  101: {
+    id: 101,
+    kind: "text",
+    fullText:
+      "cargo clippy --all-targets -- -D warnings\ncargo test --manifest-path src-tauri/Cargo.toml\npnpm check && pnpm build",
+    truncated: false,
+    imageDataUrl: null,
+  },
+  102: {
+    id: 102,
+    kind: "url",
+    fullText: "https://tauri.app/develop/calling-rust/?section=async-commands#passing-arguments",
+    truncated: false,
+    imageDataUrl: null,
+  },
+  103: {
+    id: 103,
+    kind: "image",
+    fullText: null,
+    truncated: false,
+    imageDataUrl: PREVIEW_IMAGE_THUMB,
+  },
+  104: {
+    id: 104,
+    kind: "text",
+    fullText:
+      "SELECT id, title, updated_at\nFROM notes\nWHERE archived = false\nORDER BY updated_at DESC\nLIMIT 20;",
+    truncated: false,
+    imageDataUrl: null,
+  },
+};
 
 function readStoredScratchpadText(): string {
   if (typeof window === "undefined") {
@@ -32,15 +67,26 @@ function readStoredScratchpadText(): string {
 
 function readStoredScratchpadOpen(): boolean {
   if (typeof window === "undefined") {
-    return true;
+    return false;
   }
   try {
     const raw = window.localStorage.getItem(SCRATCHPAD_OPEN_KEY);
-    if (raw === "false") {
-      return false;
-    }
-  } catch {}
-  return true;
+    return raw === "true";
+  } catch {
+    return false;
+  }
+}
+
+function readStoredPreviewEnabled(): boolean {
+  if (typeof window === "undefined") {
+    return true;
+  }
+  try {
+    const raw = window.localStorage.getItem(PREVIEW_ENABLED_KEY);
+    return raw !== "false";
+  } catch {
+    return true;
+  }
 }
 
 function buildPreviewItems(nowMs: number): ClipboardItemSummary[] {
@@ -48,9 +94,10 @@ function buildPreviewItems(nowMs: number): ClipboardItemSummary[] {
     {
       id: 101,
       kind: "text",
-      preview: "cargo clippy --all-targets -- -D warnings",
-      charCount: 41,
-      lineCount: 1,
+      preview:
+        "cargo clippy --all-targets -- -D warnings cargo test --manifest-path src-tauri/Cargo.toml pnpm check && pnpm build",
+      charCount: 115,
+      lineCount: 3,
       hasRichHtml: true,
       urlHost: null,
       imageWidth: null,
@@ -62,8 +109,9 @@ function buildPreviewItems(nowMs: number): ClipboardItemSummary[] {
     {
       id: 102,
       kind: "url",
-      preview: "https://tauri.app/develop/calling-rust/",
-      charCount: 39,
+      preview:
+        "https://tauri.app/develop/calling-rust/?section=async-commands#passing-arguments",
+      charCount: 80,
       lineCount: 1,
       hasRichHtml: false,
       urlHost: "tauri.app",
@@ -76,23 +124,24 @@ function buildPreviewItems(nowMs: number): ClipboardItemSummary[] {
     {
       id: 103,
       kind: "image",
-      preview: "1920x1080 image",
+      preview: "640x240 image",
       charCount: 0,
       lineCount: 0,
       hasRichHtml: false,
       urlHost: null,
-      imageWidth: 1920,
-      imageHeight: 1080,
-      imageBytes: 248_910,
+      imageWidth: 640,
+      imageHeight: 240,
+      imageBytes: 24_890,
       thumbnail: PREVIEW_IMAGE_THUMB,
       copiedAtMs: nowMs - 420_000,
     },
     {
       id: 104,
       kind: "text",
-      preview: "SELECT id, title, updated_at FROM notes ORDER BY updated_at DESC LIMIT 20;",
-      charCount: 74,
-      lineCount: 3,
+      preview:
+        "SELECT id, title, updated_at FROM notes WHERE archived = false ORDER BY updated_at DESC LIMIT 20;",
+      charCount: 97,
+      lineCount: 5,
       hasRichHtml: false,
       urlHost: null,
       imageWidth: null,
@@ -112,8 +161,12 @@ export function createClipboardController(isTauriRuntime: boolean) {
   let paused = $state(false);
   let capacity = $state(20);
   let filter = $state<ClipboardFilter>("all");
+  let selectedItemId = $state<number | null>(null);
+  let selectedDetail = $state<ClipboardItemDetail | null>(null);
+  let detailLoading = $state(false);
   let copiedItemId = $state<number | null>(null);
   let copyAnnouncement = $state("");
+  let previewEnabled = $state<boolean>(readStoredPreviewEnabled());
   let scratchpadOpen = $state<boolean>(readStoredScratchpadOpen());
   let scratchpadText = $state<string>(readStoredScratchpadText());
   let scratchpadFocused = $state(false);
@@ -124,9 +177,18 @@ export function createClipboardController(isTauriRuntime: boolean) {
   let scratchpadCopyTimer: number | undefined;
   let scratchpadSaveTimer: number | undefined;
   let lastCopyAnnouncement = "";
+  let detailRequestId = 0;
+  let disposed = false;
+  const detailCache = new Map<number, ClipboardItemDetail>();
 
   let filteredItems = $derived(
     filter === "all" ? items : items.filter((item) => item.kind === filter)
+  );
+
+  let selectedItem = $derived(
+    filteredItems.find((item) => item.id === selectedItemId) ??
+      filteredItems[0] ??
+      null
   );
 
   function persistScratchpadNow(value: string) {
@@ -152,10 +214,82 @@ export function createClipboardController(isTauriRuntime: boolean) {
     }, SCRATCHPAD_SAVE_DEBOUNCE_MS);
   }
 
+  function pruneDetailCache(validItems: ClipboardItemSummary[]) {
+    const validIds = new Set(validItems.map((item) => item.id));
+    for (const cachedId of detailCache.keys()) {
+      if (!validIds.has(cachedId)) {
+        detailCache.delete(cachedId);
+      }
+    }
+  }
+
+  function loadDetailFor(item: ClipboardItemSummary | null) {
+    if (!item || item.kind !== "image") {
+      detailRequestId += 1;
+      selectedDetail = null;
+      detailLoading = false;
+      return;
+    }
+
+    const cached = detailCache.get(item.id);
+    if (cached) {
+      detailRequestId += 1;
+      selectedDetail = cached;
+      detailLoading = false;
+      return;
+    }
+
+    if (!isTauriRuntime) {
+      const mockDetail: ClipboardItemDetail = PREVIEW_DETAILS[item.id] ?? {
+        id: item.id,
+        kind: item.kind,
+        fullText: null,
+        truncated: false,
+        imageDataUrl: item.thumbnail,
+      };
+      detailCache.set(item.id, mockDetail);
+      selectedDetail = mockDetail;
+      detailLoading = false;
+      return;
+    }
+
+    const reqId = ++detailRequestId;
+    selectedDetail = null;
+    detailLoading = true;
+    invoke<ClipboardItemDetail>("get_clipboard_item_detail", { id: item.id })
+      .then((detail) => {
+        if (disposed || reqId !== detailRequestId) {
+          return;
+        }
+        detailCache.set(item.id, detail);
+        selectedDetail = detail;
+        detailLoading = false;
+      })
+      .catch(() => {
+        if (disposed || reqId !== detailRequestId) {
+          return;
+        }
+        detailLoading = false;
+      });
+  }
+
+  function syncSelectedItem(nextList: ClipboardItemSummary[]) {
+    const match =
+      nextList.find((item) => item.id === selectedItemId) ?? nextList[0] ?? null;
+    selectedItemId = match ? match.id : null;
+    loadDetailFor(match);
+  }
+
   function applySnapshot(snapshot: ClipboardSnapshot) {
     items = snapshot.items;
     paused = snapshot.paused;
     capacity = snapshot.capacity;
+    pruneDetailCache(snapshot.items);
+    const nextFiltered =
+      filter === "all"
+        ? snapshot.items
+        : snapshot.items.filter((item) => item.kind === filter);
+    syncSelectedItem(nextFiltered);
   }
 
   function announceCopied() {
@@ -201,6 +335,15 @@ export function createClipboardController(isTauriRuntime: boolean) {
 
   function setFilter(next: ClipboardFilter) {
     filter = next;
+    const nextFiltered =
+      next === "all" ? items : items.filter((item) => item.kind === next);
+    syncSelectedItem(nextFiltered);
+  }
+
+  function selectItem(id: number) {
+    const target = filteredItems.find((item) => item.id === id) ?? null;
+    selectedItemId = target ? target.id : null;
+    loadDetailFor(target);
   }
 
   async function copyItem(id: number): Promise<boolean> {
@@ -210,8 +353,10 @@ export function createClipboardController(isTauriRuntime: boolean) {
       if (!target) {
         return false;
       }
+      const cachedDetail = detailCache.get(id) ?? PREVIEW_DETAILS[id];
+      const textToCopy = cachedDetail?.fullText ?? target.preview;
       if (target.kind !== "image" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(target.preview).catch(() => {});
+        await navigator.clipboard.writeText(textToCopy).catch(() => {});
       }
       const promoted: ClipboardItemSummary = {
         ...target,
@@ -219,6 +364,8 @@ export function createClipboardController(isTauriRuntime: boolean) {
       };
       items = [promoted, ...items.filter((item) => item.id !== id)];
       nowMs = Date.now();
+      selectedItemId = id;
+      loadDetailFor(promoted);
       triggerItemCopiedFeedback(id);
       return true;
     }
@@ -238,6 +385,10 @@ export function createClipboardController(isTauriRuntime: boolean) {
     errorMessage = null;
     if (!isTauriRuntime) {
       items = items.filter((item) => item.id !== id);
+      detailCache.delete(id);
+      const nextFiltered =
+        filter === "all" ? items : items.filter((item) => item.kind === filter);
+      syncSelectedItem(nextFiltered);
       return;
     }
     try {
@@ -255,6 +406,8 @@ export function createClipboardController(isTauriRuntime: boolean) {
     errorMessage = null;
     if (!isTauriRuntime) {
       items = [];
+      detailCache.clear();
+      syncSelectedItem([]);
       return;
     }
     try {
@@ -301,8 +454,27 @@ export function createClipboardController(isTauriRuntime: boolean) {
     }
   }
 
-  function toggleScratchpad() {
-    scratchpadOpen = !scratchpadOpen;
+  function setPreviewEnabled(enabled: boolean) {
+    previewEnabled = enabled;
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      window.localStorage.setItem(PREVIEW_ENABLED_KEY, String(previewEnabled));
+    } catch {}
+  }
+
+  function togglePreview() {
+    if (scratchpadOpen) {
+      setScratchpadOpen(false);
+      setPreviewEnabled(true);
+      return;
+    }
+    setPreviewEnabled(!previewEnabled);
+  }
+
+  function setScratchpadOpen(open: boolean) {
+    scratchpadOpen = open;
     if (!scratchpadOpen) {
       scratchpadFocused = false;
     }
@@ -312,6 +484,10 @@ export function createClipboardController(isTauriRuntime: boolean) {
     try {
       window.localStorage.setItem(SCRATCHPAD_OPEN_KEY, String(scratchpadOpen));
     } catch {}
+  }
+
+  function toggleScratchpad() {
+    setScratchpadOpen(!scratchpadOpen);
   }
 
   function setScratchpadText(next: string) {
@@ -357,8 +533,12 @@ export function createClipboardController(isTauriRuntime: boolean) {
   }
 
   function mount(): () => void {
-    let disposed = false;
+    disposed = false;
     let unlistenUpdated: (() => void) | undefined;
+
+    if (!isTauriRuntime) {
+      syncSelectedItem(filteredItems);
+    }
 
     const ageTimer = window.setInterval(() => {
       nowMs = Date.now();
@@ -369,6 +549,8 @@ export function createClipboardController(isTauriRuntime: boolean) {
         scratchpadText = readStoredScratchpadText();
       } else if (event.key === SCRATCHPAD_OPEN_KEY) {
         scratchpadOpen = readStoredScratchpadOpen();
+      } else if (event.key === PREVIEW_ENABLED_KEY) {
+        previewEnabled = readStoredPreviewEnabled();
       }
     };
     window.addEventListener("storage", handleStorage);
@@ -433,11 +615,23 @@ export function createClipboardController(isTauriRuntime: boolean) {
     get filter() {
       return filter;
     },
+    get selectedItem() {
+      return selectedItem;
+    },
+    get selectedDetail() {
+      return selectedDetail;
+    },
+    get detailLoading() {
+      return detailLoading;
+    },
     get copiedItemId() {
       return copiedItemId;
     },
     get copyAnnouncement() {
       return copyAnnouncement;
+    },
+    get previewEnabled() {
+      return previewEnabled;
     },
     get scratchpadOpen() {
       return scratchpadOpen;
@@ -462,11 +656,14 @@ export function createClipboardController(isTauriRuntime: boolean) {
     },
     mount,
     setFilter,
+    selectItem,
     copyItem,
     removeItem,
     clearHistory,
     togglePaused,
     openUrl,
+    togglePreview,
+    setScratchpadOpen,
     toggleScratchpad,
     setScratchpadText,
     setScratchpadFocused,
