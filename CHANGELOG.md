@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Bug Fixes
 
+* **clipboard:** capture single local image files copied from Windows File Explorer via `CF_HDROP` while ignoring multi-file selections, folders, network paths, and Cut operations
 * **clipboard:** rename clipboard item `Plain` action button to `Copy` for all item types and show accented `Copied` checkmark feedback with accessible status announcements
 * **settings:** hide `Replay welcome` button in production builds while keeping it available during development
 
