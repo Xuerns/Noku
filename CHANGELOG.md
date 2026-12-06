@@ -4,6 +4,12 @@ All notable changes to Noku are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Bug Fixes
+
+* **dock:** automatically reposition the dynamic island to the top center of an active monitor when its current monitor disconnects, turns off, or changes display topology or DPI scaling
+
 ## [0.1.1](https://github.com/Xuerns/Noku/compare/v0.1.0...v0.1.1) (2026-12-05)
 
 ### Features
