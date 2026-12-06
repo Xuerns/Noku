@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Features
+
+* **web:** add Open Graph and Twitter Card social share preview metadata for rich link previews on WhatsApp, Discord, Telegram, and X
+
 ### Bug Fixes
 
 * **dock:** automatically reposition the dynamic island to the top center of an active monitor when its current monitor disconnects, turns off, or changes display topology or DPI scaling
