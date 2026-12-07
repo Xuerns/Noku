@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Bug Fixes
 
+* **ci:** split GitHub Pages workflow into separate `build` and `deploy` jobs with per-attempt artifact names and upgrade Pages actions to Node.js 24 releases to prevent duplicate artifact failures on re-runs
 * **dock:** automatically reposition the dynamic island to the top center of an active monitor when its current monitor disconnects, turns off, or changes display topology or DPI scaling
 
 ## [0.1.1](https://github.com/Xuerns/Noku/compare/v0.1.0...v0.1.1) (2026-12-05)
