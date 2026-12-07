@@ -1,19 +1,21 @@
 <script lang="ts">
   import { dev } from "$app/environment";
   import { MASCOT } from "$lib/assets/mascot";
-  import type { DockStyle, ThemeMode } from "$lib/types/dock";
+  import type { DockStyle, MascotMode, ThemeMode } from "$lib/types/dock";
 
   interface Props {
     theme: ThemeMode;
     systemScheme: "light" | "dark";
     dynamicWidth: boolean;
     dockStyle: DockStyle;
+    mascotMode: MascotMode;
     autostart: boolean;
     autostartPending: boolean;
     autostartError: string | null;
     onSelectTheme: (mode: ThemeMode) => void;
     onChangeDynamicWidth: (enabled: boolean) => void;
     onSelectDockStyle: (style: DockStyle) => void;
+    onSelectMascotMode: (mode: MascotMode) => void;
     onChangeAutostart: (enabled: boolean) => void;
     onReplayWelcome?: () => void;
     onOpenGithub: () => void;
@@ -24,12 +26,14 @@
     systemScheme,
     dynamicWidth,
     dockStyle,
+    mascotMode,
     autostart,
     autostartPending,
     autostartError,
     onSelectTheme,
     onChangeDynamicWidth,
     onSelectDockStyle,
+    onSelectMascotMode,
     onChangeAutostart,
     onReplayWelcome,
     onOpenGithub,
@@ -46,8 +50,15 @@
     { id: "system", label: "System" },
   ];
 
+  const mascotOptions: readonly { id: MascotMode; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "panels", label: "Panels" },
+    { id: "off", label: "Off" },
+  ];
+
   let styleRefs: Partial<Record<DockStyle, HTMLButtonElement | null>> = {};
   let themeRefs: Partial<Record<ThemeMode, HTMLButtonElement | null>> = {};
+  let mascotRefs: Partial<Record<MascotMode, HTMLButtonElement | null>> = {};
 
   function handleDynamicChange(event: Event) {
     const target = event.currentTarget as HTMLInputElement;
@@ -92,6 +103,24 @@
       const next = themeOptions[(idx - 1 + themeOptions.length) % themeOptions.length];
       onSelectTheme(next.id);
       themeRefs[next.id]?.focus();
+    }
+  }
+
+  function handleMascotKeydown(event: KeyboardEvent) {
+    const idx = mascotOptions.findIndex((option) => option.id === mascotMode);
+    if (idx === -1) {
+      return;
+    }
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = mascotOptions[(idx + 1) % mascotOptions.length];
+      onSelectMascotMode(next.id);
+      mascotRefs[next.id]?.focus();
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = mascotOptions[(idx - 1 + mascotOptions.length) % mascotOptions.length];
+      onSelectMascotMode(next.id);
+      mascotRefs[next.id]?.focus();
     }
   }
 </script>
@@ -254,6 +283,49 @@
     </div>
   </div>
 
+  <div class="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-3.5 py-1">
+    <div class="min-w-0">
+      <h2 class="text-[12px] leading-snug font-medium text-fg">
+        Mascot
+      </h2>
+      <p class="truncate text-[10.5px] leading-snug text-fg-subtle">
+        {#if mascotMode === "all"}
+          Shown in collapsed clock and dock panels
+        {:else if mascotMode === "panels"}
+          Hidden in collapsed clock, shown inside panels
+        {:else}
+          Hidden across the clock and all dock panels
+        {/if}
+      </p>
+    </div>
+
+    <div
+      role="radiogroup"
+      aria-label="Mascot visibility"
+      class="flex shrink-0 items-center gap-1 rounded-lg border border-line bg-dock p-0.5"
+    >
+      {#each mascotOptions as option (option.id)}
+        {@const selected = mascotMode === option.id}
+        <button
+          bind:this={mascotRefs[option.id]}
+          type="button"
+          role="radio"
+          aria-checked={selected}
+          tabindex={selected ? 0 : -1}
+          class={`flex items-center rounded-md px-2.5 py-1 text-[11px] leading-none font-medium transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg ${
+            selected
+              ? "bg-accent text-accent-fg"
+              : "text-fg-muted hover:bg-surface-hover hover:text-fg"
+          }`}
+          onclick={() => onSelectMascotMode(option.id)}
+          onkeydown={handleMascotKeydown}
+        >
+          <span>{option.label}</span>
+        </button>
+      {/each}
+    </div>
+  </div>
+
   <label
     for="dynamic-width-switch"
     class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-3.5 py-1"
@@ -319,12 +391,14 @@
 
   <div class="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-3.5 py-1">
     <div class="flex min-w-0 items-center gap-2.5">
-      <img
-        src={MASCOT["shy-love"]}
-        alt="Noku mascot"
-        class="size-8 shrink-0 select-none object-contain"
-        draggable="false"
-      />
+      {#if mascotMode !== "off"}
+        <img
+          src={MASCOT["shy-love"]}
+          alt="Noku mascot"
+          class="size-8 shrink-0 select-none object-contain"
+          draggable="false"
+        />
+      {/if}
       <div class="min-w-0">
         <h2 class="text-[12px] leading-snug font-medium text-fg">
           Noku <span class="font-mono text-[10.5px] font-normal text-fg-subtle">v0.1.1</span>

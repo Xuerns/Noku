@@ -5,6 +5,7 @@
   interface Props {
     notice: SavedNotice;
     canReveal: boolean;
+    showMascot?: boolean;
     onCopyImage: () => Promise<boolean>;
     onOpenFolder: () => void;
     onDismiss: () => void;
@@ -15,6 +16,7 @@
   let {
     notice,
     canReveal,
+    showMascot = true,
     onCopyImage,
     onOpenFolder,
     onDismiss,
@@ -50,12 +52,14 @@
   onpointerleave={onResume}
 >
   <div class="flex min-w-0 items-center gap-2.5">
-    <img
-      src={MASCOT["sparkling-joy"]}
-      alt="Noku celebrating saved images"
-      class="size-8 shrink-0 select-none object-contain"
-      draggable="false"
-    />
+    {#if showMascot}
+      <img
+        src={MASCOT["sparkling-joy"]}
+        alt="Noku celebrating saved images"
+        class="size-8 shrink-0 select-none object-contain"
+        draggable="false"
+      />
+    {/if}
 
     <div class="min-w-0 space-y-0.5">
       <p class="truncate text-[12px] leading-tight font-semibold text-fg">

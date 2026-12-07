@@ -10,6 +10,7 @@
     lyrics: LyricsResponse;
     lyricsLoading: boolean;
     showLyrics: boolean;
+    showMascot?: boolean;
     activeLyricIndex: number;
     onToggleLyrics: () => void;
     onTogglePlayPause: () => void;
@@ -28,6 +29,7 @@
     lyrics,
     lyricsLoading,
     showLyrics,
+    showMascot = true,
     activeLyricIndex,
     onToggleLyrics,
     onTogglePlayPause,
@@ -90,7 +92,7 @@
       media.active && media.isPlaying ? "scale-100" : "scale-[0.95]"
     }`}
   >
-    {#if !media.active}
+    {#if !media.active && showMascot}
       <img
         src={MASCOT.sleeping}
         alt="Noku sleeping while no media is playing"
@@ -105,8 +107,8 @@
           </clipPath>
         </defs>
 
-        <g class="vinyl-disc" data-playing={media.isPlaying}>
-          {#if media.thumbnail}
+        <g class="vinyl-disc" data-playing={media.active && media.isPlaying}>
+          {#if media.active && media.thumbnail}
             <image
               href={media.thumbnail}
               x="1"
@@ -165,12 +167,14 @@
           </p>
         {:else if lyrics.instrumental}
           <div class="flex items-center gap-2.5">
-            <img
-              src={MASCOT["blowing-bubble"]}
-              alt="Noku blowing a bubble"
-              class="size-10 shrink-0 select-none object-contain"
-              draggable="false"
-            />
+            {#if showMascot}
+              <img
+                src={MASCOT["blowing-bubble"]}
+                alt="Noku blowing a bubble"
+                class="size-10 shrink-0 select-none object-contain"
+                draggable="false"
+              />
+            {/if}
             <p class="text-[13px] font-medium text-fg-muted">
               Instrumental track
             </p>
@@ -210,12 +214,14 @@
           </div>
         {:else}
           <div class="flex items-center gap-2.5">
-            <img
-              src={MASCOT.confused}
-              alt="Noku looking confused"
-              class="size-10 shrink-0 select-none object-contain"
-              draggable="false"
-            />
+            {#if showMascot}
+              <img
+                src={MASCOT.confused}
+                alt="Noku looking confused"
+                class="size-10 shrink-0 select-none object-contain"
+                draggable="false"
+              />
+            {/if}
             <p class="text-[12px] text-fg-subtle">
               No lyrics available for this track
             </p>

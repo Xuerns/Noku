@@ -330,6 +330,7 @@
           <DockClockCompact
             lowBattery={powerController.isLow}
             batteryPercent={powerController.percent}
+            showMascot={preferences.showCompactMascot}
             onNaturalWidth={handleCompactWidth}
           />
         {/if}
@@ -401,6 +402,7 @@
               lyrics={lyricsController.state}
               lyricsLoading={lyricsController.loading}
               showLyrics={lyricsController.showLyrics}
+              showMascot={preferences.showPanelMascot}
               {activeLyricIndex}
               onToggleLyrics={lyricsController.toggleLyrics}
               onTogglePlayPause={mediaController.togglePlayPause}
@@ -428,6 +430,7 @@
               progress={converterController.progress}
               errorMessage={converterController.errorMessage}
               errorKind={converterController.errorKind}
+              showMascot={preferences.showPanelMascot}
               onSelectFormat={converterController.setTargetFormat}
               onChangeQuality={converterController.setQuality}
               onSelectResize={converterController.setResizePreset}
@@ -462,6 +465,7 @@
               scratchpadCopied={clipboardController.scratchpadCopied}
               nowMs={clipboardController.nowMs}
               errorMessage={clipboardController.errorMessage}
+              showMascot={preferences.showPanelMascot}
               onSelectFilter={clipboardController.setFilter}
               onSelectItem={clipboardController.selectItem}
               onCopyItem={clipboardController.copyItem}
@@ -503,6 +507,7 @@
               applyingPath={wallpaperController.applyingPath}
               errorMessage={wallpaperController.errorMessage}
               statusMessage={wallpaperController.statusMessage}
+              showMascot={preferences.showPanelMascot}
               onPickDirectory={wallpaperController.pickDirectory}
               onOpenDirectory={wallpaperController.openDirectory}
               onRefresh={wallpaperController.refresh}
@@ -525,12 +530,14 @@
               systemScheme={preferences.systemScheme}
               dynamicWidth={preferences.dynamicWidth}
               dockStyle={preferences.dockStyle}
+              mascotMode={preferences.mascotMode}
               autostart={preferences.autostart}
               autostartPending={preferences.autostartPending}
               autostartError={preferences.autostartError}
               onSelectTheme={preferences.setTheme}
               onChangeDynamicWidth={preferences.setDynamicWidth}
               onSelectDockStyle={preferences.setDockStyle}
+              onSelectMascotMode={preferences.setMascotMode}
               onChangeAutostart={preferences.setAutostart}
               onReplayWelcome={dev ? welcomeController.replay : undefined}
               onOpenGithub={openGithubRepo}
@@ -538,15 +545,21 @@
           </div>
 
           {#if converterController.isDraggingOver}
-            <div class="pointer-events-none absolute inset-0 z-20 flex items-center gap-5 bg-dock-expanded px-6 py-4">
-              <div class="flex size-[110px] shrink-0 items-center justify-center">
-                <img
-                  src={MASCOT.surprised}
-                  alt="Noku surprised by dropped files"
-                  class="size-[104px] select-none object-contain"
-                  draggable="false"
-                />
-              </div>
+            <div
+              class={`pointer-events-none absolute inset-0 z-20 flex items-center gap-5 bg-dock-expanded px-6 py-4 ${
+                preferences.showPanelMascot ? "" : "justify-center text-center"
+              }`}
+            >
+              {#if preferences.showPanelMascot}
+                <div class="flex size-[110px] shrink-0 items-center justify-center">
+                  <img
+                    src={MASCOT.surprised}
+                    alt="Noku surprised by dropped files"
+                    class="size-[104px] select-none object-contain"
+                    draggable="false"
+                  />
+                </div>
+              {/if}
 
               <div class="min-w-0 space-y-1">
                 <p class="truncate text-[16px] leading-tight font-semibold tracking-[-0.015em] text-fg">
@@ -567,6 +580,7 @@
       <DockSavedToast
         notice={converterController.savedNotice}
         canReveal={isTauriRuntime}
+        showMascot={preferences.showPanelMascot}
         onCopyImage={() =>
           converterController.copyOutput(
             converterController.savedNotice?.primaryOutputPath ?? null
