@@ -29,6 +29,7 @@
     scratchpadCopied: boolean;
     nowMs: number;
     errorMessage: string | null;
+    showMascot?: boolean;
     onSelectFilter: (filter: ClipboardFilter) => void;
     onSelectItem: (id: number) => void;
     onCopyItem: (id: number) => void;
@@ -62,6 +63,7 @@
     scratchpadCopied,
     nowMs,
     errorMessage,
+    showMascot = true,
     onSelectFilter,
     onSelectItem,
     onCopyItem,
@@ -242,16 +244,18 @@
   <div class="min-h-0 flex-1">
     {#if !hasItems && !scratchpadOpen}
       <div class="flex h-full w-full items-center justify-center gap-4 px-6">
-        <img
-          src={paused ? MASCOT["facing-away"] : MASCOT["peek-curious"]}
-          alt={paused
-            ? "Noku facing away while clipboard capture is paused"
-            : "Noku peeking curiously"}
-          class="size-[76px] shrink-0 select-none object-contain"
-          draggable="false"
-        />
+        {#if showMascot}
+          <img
+            src={paused ? MASCOT["facing-away"] : MASCOT["peek-curious"]}
+            alt={paused
+              ? "Noku facing away while clipboard capture is paused"
+              : "Noku peeking curiously"}
+            class="size-[76px] shrink-0 select-none object-contain"
+            draggable="false"
+          />
+        {/if}
 
-        <div class="min-w-0 text-left">
+        <div class={`min-w-0 ${showMascot ? "text-left" : "text-center"}`}>
           <p class="text-[13px] leading-tight font-semibold text-fg">
             {paused ? "Clipboard capture is paused" : "No copied items yet"}
           </p>
@@ -273,20 +277,22 @@
         <div class="min-h-0 min-w-0">
           {#if filteredItems.length === 0}
             <div class="flex h-full w-full flex-col items-center justify-center gap-2.5 px-5 text-center">
-              <img
-                src={!hasItems
-                  ? paused
-                    ? MASCOT["facing-away"]
-                    : MASCOT["peek-curious"]
-                  : MASCOT.confused}
-                alt={!hasItems
-                  ? paused
-                    ? "Noku facing away while clipboard capture is paused"
-                    : "Noku peeking curiously"
-                  : "Noku looking confused"}
-                class="size-[64px] shrink-0 select-none object-contain"
-                draggable="false"
-              />
+              {#if showMascot}
+                <img
+                  src={!hasItems
+                    ? paused
+                      ? MASCOT["facing-away"]
+                      : MASCOT["peek-curious"]
+                    : MASCOT.confused}
+                  alt={!hasItems
+                    ? paused
+                      ? "Noku facing away while clipboard capture is paused"
+                      : "Noku peeking curiously"
+                    : "Noku looking confused"}
+                  class="size-[64px] shrink-0 select-none object-contain"
+                  draggable="false"
+                />
+              {/if}
 
               <div class="min-w-0 space-y-0.5">
                 <p class="text-[12px] leading-tight font-medium text-fg">

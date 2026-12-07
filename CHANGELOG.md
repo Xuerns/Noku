@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Features
 
+* **settings:** add 3-way `Mascot` visibility segmented control (`All`, `Panels`, `Off`) to toggle mascot display in the collapsed clock and dock panels with clean fallback layouts
 * **web:** add Open Graph and Twitter Card social share preview metadata for rich link previews on WhatsApp, Discord, Telegram, and X
 
 ### Bug Fixes

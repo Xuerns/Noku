@@ -24,6 +24,7 @@
     progress: ConvertProgressEvent;
     errorMessage: string | null;
     errorKind: "rejected" | "failed" | null;
+    showMascot?: boolean;
     onSelectFormat: (format: TargetFormat) => void;
     onChangeQuality: (quality: number) => void;
     onSelectResize: (preset: ResizePreset) => void;
@@ -44,6 +45,7 @@
     progress,
     errorMessage,
     errorKind,
+    showMascot = true,
     onSelectFormat,
     onChangeQuality,
     onSelectResize,
@@ -156,7 +158,7 @@
     />
   {/if}
 
-  {#if isConverting}
+  {#if isConverting && showMascot}
     <div class="flex size-[110px] shrink-0 items-center justify-center">
       <img
         src={MASCOT.rushing}
@@ -165,7 +167,7 @@
         draggable="false"
       />
     </div>
-  {:else if errorMessage}
+  {:else if errorMessage && showMascot}
     <div class="flex size-[110px] shrink-0 items-center justify-center">
       <img
         src={errorKind === "rejected" ? MASCOT.angry : MASCOT.nervous}

@@ -1,10 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { DockStyle, ThemeMode } from "$lib/types/dock";
+import type { DockStyle, MascotMode, ThemeMode } from "$lib/types/dock";
 
 const THEME_STORAGE_KEY = "color-scheme";
 const DYNAMIC_WIDTH_STORAGE_KEY = "noku.dock.dynamic_width";
 const DOCK_STYLE_STORAGE_KEY = "noku.dock.style";
+const MASCOT_MODE_STORAGE_KEY = "noku.dock.mascot_mode";
 const AUTOSTART_PREVIEW_STORAGE_KEY = "noku.dock.autostart_preview";
 
 function readStoredTheme(): ThemeMode {
@@ -46,6 +47,19 @@ function readStoredDockStyle(): DockStyle {
   return "notch";
 }
 
+function readStoredMascotMode(): MascotMode {
+  if (typeof window === "undefined") {
+    return "all";
+  }
+  try {
+    const raw = window.localStorage.getItem(MASCOT_MODE_STORAGE_KEY);
+    if (raw === "all" || raw === "panels" || raw === "off") {
+      return raw;
+    }
+  } catch {}
+  return "all";
+}
+
 function readSystemScheme(): "light" | "dark" {
   if (typeof window === "undefined") {
     return "dark";
@@ -81,6 +95,7 @@ export function createDockPreferences(isTauriRuntime: boolean) {
   let systemScheme = $state<"light" | "dark">(readSystemScheme());
   let dynamicWidth = $state<boolean>(readStoredDynamicWidth());
   let dockStyle = $state<DockStyle>(readStoredDockStyle());
+  let mascotMode = $state<MascotMode>(readStoredMascotMode());
   let autostart = $state<boolean>(
     isTauriRuntime ? false : readStoredAutostartPreview()
   );
@@ -119,6 +134,16 @@ export function createDockPreferences(isTauriRuntime: boolean) {
     }
     try {
       window.localStorage.setItem(DOCK_STYLE_STORAGE_KEY, style);
+    } catch {}
+  }
+
+  function setMascotMode(mode: MascotMode) {
+    mascotMode = mode;
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      window.localStorage.setItem(MASCOT_MODE_STORAGE_KEY, mode);
     } catch {}
   }
 
@@ -187,6 +212,8 @@ export function createDockPreferences(isTauriRuntime: boolean) {
         dynamicWidth = readStoredDynamicWidth();
       } else if (event.key === DOCK_STYLE_STORAGE_KEY) {
         dockStyle = readStoredDockStyle();
+      } else if (event.key === MASCOT_MODE_STORAGE_KEY) {
+        mascotMode = readStoredMascotMode();
       }
     };
 
@@ -213,6 +240,15 @@ export function createDockPreferences(isTauriRuntime: boolean) {
     get dockStyle() {
       return dockStyle;
     },
+    get mascotMode() {
+      return mascotMode;
+    },
+    get showCompactMascot() {
+      return mascotMode === "all";
+    },
+    get showPanelMascot() {
+      return mascotMode !== "off";
+    },
     get autostart() {
       return autostart;
     },
@@ -225,6 +261,7 @@ export function createDockPreferences(isTauriRuntime: boolean) {
     setTheme,
     setDynamicWidth,
     setDockStyle,
+    setMascotMode,
     setAutostart,
     mount,
   };

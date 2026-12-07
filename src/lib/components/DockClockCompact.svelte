@@ -5,12 +5,14 @@
   interface Props {
     lowBattery?: boolean;
     batteryPercent?: number | null;
+    showMascot?: boolean;
     onNaturalWidth?: (width: number) => void;
   }
 
   let {
     lowBattery = false,
     batteryPercent = null,
+    showMascot = true,
     onNaturalWidth,
   }: Props = $props();
 
@@ -43,6 +45,7 @@
     void timeText;
     void lowBattery;
     void batteryText;
+    void showMascot;
     if (!mirrorEl || !onNaturalWidth) {
       return;
     }
@@ -53,29 +56,35 @@
   });
 </script>
 
-<div class="relative flex h-full w-full items-center justify-center gap-2 pl-3 pr-4">
-  {#if lowBattery}
-    <img
-      src={MASCOT["tired-compact"]}
-      alt=""
-      aria-hidden="true"
-      class="h-[21px] w-[32px] shrink-0 -translate-y-[0.5px] select-none object-contain"
-      draggable="false"
-    />
-  {:else}
-    <picture class="flex h-[21px] w-[30px] shrink-0 -translate-y-[0.5px] items-center justify-center">
-      <source
-        srcset={MASCOT["peek-happy"]}
-        media="(prefers-reduced-motion: reduce)"
-      />
+<div
+  class={`relative flex h-full w-full items-center justify-center gap-2 ${
+    showMascot ? "pl-3 pr-4" : "px-4"
+  }`}
+>
+  {#if showMascot}
+    {#if lowBattery}
       <img
-        src={MASCOT["peek-happy-anim"]}
+        src={MASCOT["tired-compact"]}
         alt=""
         aria-hidden="true"
-        class="h-[21px] w-[30px] select-none object-contain"
+        class="h-[21px] w-[32px] shrink-0 -translate-y-[0.5px] select-none object-contain"
         draggable="false"
       />
-    </picture>
+    {:else}
+      <picture class="flex h-[21px] w-[30px] shrink-0 -translate-y-[0.5px] items-center justify-center">
+        <source
+          srcset={MASCOT["peek-happy"]}
+          media="(prefers-reduced-motion: reduce)"
+        />
+        <img
+          src={MASCOT["peek-happy-anim"]}
+          alt=""
+          aria-hidden="true"
+          class="h-[21px] w-[30px] select-none object-contain"
+          draggable="false"
+        />
+      </picture>
+    {/if}
   {/if}
 
   {#if batteryText}
@@ -91,9 +100,13 @@
   <div
     bind:this={mirrorEl}
     aria-hidden="true"
-    class="pointer-events-none invisible absolute top-0 left-0 inline-flex h-8 w-max items-center justify-center gap-2 pl-3 pr-4"
+    class={`pointer-events-none invisible absolute top-0 left-0 inline-flex h-8 w-max items-center justify-center gap-2 ${
+      showMascot ? "pl-3 pr-4" : "px-4"
+    }`}
   >
-    <span class={lowBattery ? "block h-[21px] w-[32px] shrink-0" : "block h-[21px] w-[30px] shrink-0"}></span>
+    {#if showMascot}
+      <span class={lowBattery ? "block h-[21px] w-[32px] shrink-0" : "block h-[21px] w-[30px] shrink-0"}></span>
+    {/if}
     {#if batteryText}
       <span class="font-mono text-[11px] leading-none font-semibold tabular-nums">
         {batteryText}

@@ -30,6 +30,7 @@
     applyingPath: string | null;
     errorMessage: string | null;
     statusMessage: string | null;
+    showMascot?: boolean;
     onPickDirectory: () => void;
     onOpenDirectory: () => void;
     onRefresh: () => void;
@@ -59,6 +60,7 @@
     applyingPath,
     errorMessage,
     statusMessage,
+    showMascot = true,
     onPickDirectory,
     onOpenDirectory,
     onRefresh,
@@ -197,12 +199,14 @@
 
       {#if errorMessage}
         <div class="flex min-w-0 items-center gap-1.5" role="status">
-          <img
-            src={MASCOT.angry}
-            alt="Noku annoyed by wallpaper error"
-            class="size-6 shrink-0 select-none object-contain"
-            draggable="false"
-          />
+          {#if showMascot}
+            <img
+              src={MASCOT.angry}
+              alt="Noku annoyed by wallpaper error"
+              class="size-6 shrink-0 select-none object-contain"
+              draggable="false"
+            />
+          {/if}
           <span class="truncate text-[11px] text-fg-muted">
             {errorMessage}
           </span>
@@ -243,12 +247,14 @@
   <div class="min-h-0 flex-1">
     {#if !hasDirectory}
       <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-        <img
-          src={MASCOT["peek-wall"]}
-          alt="Noku peeking from behind a wall"
-          class="size-[92px] select-none object-contain"
-          draggable="false"
-        />
+        {#if showMascot}
+          <img
+            src={MASCOT["peek-wall"]}
+            alt="Noku peeking from behind a wall"
+            class="size-[92px] select-none object-contain"
+            draggable="false"
+          />
+        {/if}
 
         <div class="space-y-1">
           <h2 class="text-[14px] leading-tight font-semibold tracking-[-0.01em] text-fg">
@@ -269,12 +275,14 @@
       </div>
     {:else if !hasItems && !loading}
       <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-        <img
-          src={MASCOT.confused}
-          alt="Noku looking confused"
-          class="size-[84px] select-none object-contain"
-          draggable="false"
-        />
+        {#if showMascot}
+          <img
+            src={MASCOT.confused}
+            alt="Noku looking confused"
+            class="size-[84px] select-none object-contain"
+            draggable="false"
+          />
+        {/if}
 
         <div class="space-y-1">
           <h2 class="text-[13.5px] leading-tight font-semibold text-fg">
