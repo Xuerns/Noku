@@ -401,7 +401,7 @@
       {/if}
       <div class="min-w-0">
         <h2 class="text-[12px] leading-snug font-medium text-fg">
-          Noku <span class="font-mono text-[10.5px] font-normal text-fg-subtle">v0.1.1</span>
+          Noku <span class="font-mono text-[10.5px] font-normal text-fg-subtle">v0.1.2</span>
         </h2>
         <p class="truncate text-[10.5px] leading-snug text-fg-subtle">
           Open-source utility dock · Apache-2.0
