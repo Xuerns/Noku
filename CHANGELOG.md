@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 * **display:** add 3-way `Display` mode segmented control (`Primary`, `Follow`, `All`) in Settings with 200ms debounced follow-cursor tracking, dynamic per-monitor dock windows, DPI-aware repositioning, per-window event scoping, and cross-window preference synchronization
 
+### Refactoring
+
+* **backend:** slim `src-tauri/src/lib.rs` to a pure Tauri bootstrap and split large Rust modules into cohesive single-responsibility submodules (`dock/{state,display,window}`, `clipboard/{history,watcher}`, `converter/pipeline`, `wallpaper/{library,platform}`)
+
 ## [0.1.2](https://github.com/Xuerns/Noku/compare/v0.1.1...v0.1.2) (2026-12-07)
 
 ### Features

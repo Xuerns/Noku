@@ -1,4 +1,4 @@
-use crate::DockHitState;
+use crate::dock::{self, DockHitState};
 use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItem, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -91,10 +91,10 @@ fn toggle_dock_visibility(app: &AppHandle) {
     let hit_state = app.state::<DockHitState>();
     let tray_state = app.state::<TrayState>();
     if hit_state.is_visible() {
-        crate::hide_dock(app, &hit_state);
+        dock::hide_dock(app, &hit_state);
         tray_state.sync_visibility_label(false);
     } else {
-        crate::show_dock(app, &hit_state);
+        dock::show_dock(app, &hit_state);
         tray_state.sync_visibility_label(true);
     }
 }
@@ -137,7 +137,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             MENU_OPEN_SETTINGS => {
                 let hit_state = app.state::<DockHitState>();
                 let tray_state = app.state::<TrayState>();
-                crate::open_dock_tab(app, &hit_state, "settings");
+                dock::open_dock_tab(app, &hit_state, "settings");
                 tray_state.sync_visibility_label(true);
             }
             MENU_TOGGLE_AUTOSTART => {
