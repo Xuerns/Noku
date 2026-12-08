@@ -8,10 +8,23 @@ import {
 } from "$lib/types/lyrics";
 import type { MediaState } from "$lib/types/media";
 
+const LYRICS_VISIBLE_STORAGE_KEY = "noku.lyrics.visible";
+
+function readStoredShowLyrics(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  try {
+    return window.localStorage.getItem(LYRICS_VISIBLE_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 export function createLyricsController(isTauriRuntime: boolean) {
   let lyrics = $state<LyricsResponse>({ ...EMPTY_LYRICS });
   let loading = $state(false);
-  let showLyrics = $state(false);
+  let showLyrics = $state(readStoredShowLyrics());
   let lastTrackKey = "";
   let requestSeq = 0;
 
@@ -70,6 +83,27 @@ export function createLyricsController(isTauriRuntime: boolean) {
 
   function toggleLyrics() {
     showLyrics = !showLyrics;
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      window.localStorage.setItem(LYRICS_VISIBLE_STORAGE_KEY, String(showLyrics));
+    } catch {}
+  }
+
+  function mount(): () => void {
+    if (typeof window === "undefined") {
+      return () => {};
+    }
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === LYRICS_VISIBLE_STORAGE_KEY) {
+        showLyrics = readStoredShowLyrics();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+    };
   }
 
   function activeLineIndex(positionMs: number): number {
@@ -126,5 +160,6 @@ export function createLyricsController(isTauriRuntime: boolean) {
     activeLineIndex,
     activeLineText,
     visibleLines,
+    mount,
   };
 }

@@ -1,11 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { DockStyle, MascotMode, ThemeMode } from "$lib/types/dock";
+import type { DisplayMode, DockStyle, MascotMode, ThemeMode } from "$lib/types/dock";
 
 const THEME_STORAGE_KEY = "color-scheme";
 const DYNAMIC_WIDTH_STORAGE_KEY = "noku.dock.dynamic_width";
 const DOCK_STYLE_STORAGE_KEY = "noku.dock.style";
 const MASCOT_MODE_STORAGE_KEY = "noku.dock.mascot_mode";
+const DISPLAY_MODE_STORAGE_KEY = "noku.dock.display_mode";
 const AUTOSTART_PREVIEW_STORAGE_KEY = "noku.dock.autostart_preview";
 
 function readStoredTheme(): ThemeMode {
@@ -60,6 +61,19 @@ function readStoredMascotMode(): MascotMode {
   return "all";
 }
 
+function readStoredDisplayMode(): DisplayMode {
+  if (typeof window === "undefined") {
+    return "primary";
+  }
+  try {
+    const raw = window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY);
+    if (raw === "primary" || raw === "follow" || raw === "all") {
+      return raw;
+    }
+  } catch {}
+  return "primary";
+}
+
 function readSystemScheme(): "light" | "dark" {
   if (typeof window === "undefined") {
     return "dark";
@@ -96,6 +110,7 @@ export function createDockPreferences(isTauriRuntime: boolean) {
   let dynamicWidth = $state<boolean>(readStoredDynamicWidth());
   let dockStyle = $state<DockStyle>(readStoredDockStyle());
   let mascotMode = $state<MascotMode>(readStoredMascotMode());
+  let displayMode = $state<DisplayMode>(readStoredDisplayMode());
   let autostart = $state<boolean>(
     isTauriRuntime ? false : readStoredAutostartPreview()
   );
@@ -147,6 +162,18 @@ export function createDockPreferences(isTauriRuntime: boolean) {
     } catch {}
   }
 
+  function setDisplayMode(mode: DisplayMode) {
+    displayMode = mode;
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, mode);
+      } catch {}
+    }
+    if (isTauriRuntime) {
+      invoke("set_display_mode", { mode }).catch(() => {});
+    }
+  }
+
   async function setAutostart(enabled: boolean) {
     autostartError = null;
     if (!isTauriRuntime) {
@@ -184,6 +211,7 @@ export function createDockPreferences(isTauriRuntime: boolean) {
     syncColorSchemeMeta(theme);
 
     let unlistenAutostart: (() => void) | undefined;
+    let unlistenDisplayMode: (() => void) | undefined;
     if (isTauriRuntime) {
       invoke<boolean>("get_autostart_enabled")
         .then((enabled) => {
@@ -196,6 +224,15 @@ export function createDockPreferences(isTauriRuntime: boolean) {
         autostartError = null;
       }).then((unlisten) => {
         unlistenAutostart = unlisten;
+      });
+
+      listen<DisplayMode>("display-mode-changed", (event) => {
+        const next = event.payload;
+        if (next === "primary" || next === "follow" || next === "all") {
+          displayMode = next;
+        }
+      }).then((unlisten) => {
+        unlistenDisplayMode = unlisten;
       });
     }
 
@@ -214,6 +251,8 @@ export function createDockPreferences(isTauriRuntime: boolean) {
         dockStyle = readStoredDockStyle();
       } else if (event.key === MASCOT_MODE_STORAGE_KEY) {
         mascotMode = readStoredMascotMode();
+      } else if (event.key === DISPLAY_MODE_STORAGE_KEY) {
+        displayMode = readStoredDisplayMode();
       }
     };
 
@@ -224,6 +263,7 @@ export function createDockPreferences(isTauriRuntime: boolean) {
       mediaQuery.removeEventListener("change", handleMediaChange);
       window.removeEventListener("storage", handleStorage);
       unlistenAutostart?.();
+      unlistenDisplayMode?.();
     };
   }
 
@@ -242,6 +282,9 @@ export function createDockPreferences(isTauriRuntime: boolean) {
     },
     get mascotMode() {
       return mascotMode;
+    },
+    get displayMode() {
+      return displayMode;
     },
     get showCompactMascot() {
       return mascotMode === "all";
@@ -262,6 +305,7 @@ export function createDockPreferences(isTauriRuntime: boolean) {
     setDynamicWidth,
     setDockStyle,
     setMascotMode,
+    setDisplayMode,
     setAutostart,
     mount,
   };

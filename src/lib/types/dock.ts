@@ -6,6 +6,8 @@ export type DockStyle = "notch" | "capsule";
 
 export type MascotMode = "all" | "panels" | "off";
 
+export type DisplayMode = "primary" | "follow" | "all";
+
 export interface DockTabItem {
   id: DockTabId;
   label: string;
@@ -40,8 +42,8 @@ export function getDockExpandedDimensions(
   }
   if (tab === "settings") {
     return style === "capsule"
-      ? { width: 696, height: 372 }
-      : { width: 680, height: 352 };
+      ? { width: 696, height: 416 }
+      : { width: 680, height: 396 };
   }
   return style === "capsule"
     ? { width: 696, height: 212 }

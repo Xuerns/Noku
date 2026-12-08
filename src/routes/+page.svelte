@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { dev } from "$app/environment";
   import { invoke } from "@tauri-apps/api/core";
-  import { listen } from "@tauri-apps/api/event";
+  import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
   import { MASCOT } from "$lib/assets/mascot";
   import DockClipboardPanel from "$lib/components/DockClipboardPanel.svelte";
   import DockClockCompact from "$lib/components/DockClockCompact.svelte";
@@ -38,6 +38,8 @@
 
   const isTauriRuntime =
     typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const isPrimaryWindow =
+    !isTauriRuntime || getCurrentWebviewWindow().label === "main";
 
   let expanded = $state(false);
   let activeTab = $state<DockTabId>("media");
@@ -54,9 +56,13 @@
   const clipboardController = createClipboardController(isTauriRuntime);
   const wallpaperController = createWallpaperController(isTauriRuntime);
   const powerController = createPowerController(isTauriRuntime);
-  const welcomeController = createWelcomeController(isTauriRuntime, () => {
-    expanded = true;
-  });
+  const welcomeController = createWelcomeController(
+    isTauriRuntime,
+    () => {
+      expanded = true;
+    },
+    isPrimaryWindow
+  );
 
   let dockPinned = $derived(
     welcomeController.active ||
@@ -156,6 +162,7 @@
     let unlistenHover: (() => void) | undefined;
     let unlistenOpenTab: (() => void) | undefined;
     const stopMedia = mediaController.mount();
+    const stopLyrics = lyricsController.mount();
     const stopPreferences = preferences.mount();
     const stopConverter = converterController.mount();
     const stopClipboard = clipboardController.mount();
@@ -164,24 +171,36 @@
     const stopWelcome = welcomeController.mount();
 
     if (isTauriRuntime) {
-      listen<boolean>("dock-hover", (event) => {
-        expanded = event.payload;
-      }).then((unlisten) => {
-        unlistenHover = unlisten;
-      });
+      const currentWindow = getCurrentWebviewWindow();
+      if (isPrimaryWindow) {
+        invoke("set_display_mode", { mode: preferences.displayMode }).catch(
+          () => {}
+        );
+      }
 
-      listen<DockTabId>("dock-open-tab", (event) => {
-        if (welcomeController.active) {
-          welcomeController.complete();
-        }
-        activeTab = event.payload;
-      }).then((unlisten) => {
-        unlistenOpenTab = unlisten;
-      });
+      currentWindow
+        .listen<boolean>("dock-hover", (event) => {
+          expanded = event.payload;
+        })
+        .then((unlisten) => {
+          unlistenHover = unlisten;
+        });
+
+      currentWindow
+        .listen<DockTabId>("dock-open-tab", (event) => {
+          if (welcomeController.active) {
+            welcomeController.complete();
+          }
+          activeTab = event.payload;
+        })
+        .then((unlisten) => {
+          unlistenOpenTab = unlisten;
+        });
     }
 
     return () => {
       stopMedia();
+      stopLyrics();
       stopPreferences();
       stopConverter();
       stopClipboard();
@@ -530,6 +549,7 @@
               systemScheme={preferences.systemScheme}
               dynamicWidth={preferences.dynamicWidth}
               dockStyle={preferences.dockStyle}
+              displayMode={preferences.displayMode}
               mascotMode={preferences.mascotMode}
               autostart={preferences.autostart}
               autostartPending={preferences.autostartPending}
@@ -537,6 +557,7 @@
               onSelectTheme={preferences.setTheme}
               onChangeDynamicWidth={preferences.setDynamicWidth}
               onSelectDockStyle={preferences.setDockStyle}
+              onSelectDisplayMode={preferences.setDisplayMode}
               onSelectMascotMode={preferences.setMascotMode}
               onChangeAutostart={preferences.setAutostart}
               onReplayWelcome={dev ? welcomeController.replay : undefined}

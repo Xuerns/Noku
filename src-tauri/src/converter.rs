@@ -21,7 +21,7 @@ use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_opener::OpenerExt;
 
@@ -865,6 +865,7 @@ pub async fn inspect_images(
 #[tauri::command]
 pub async fn convert_images(
     app: AppHandle,
+    window: WebviewWindow,
     access: State<'_, ConverterAccessState>,
     request: ConvertRequest,
 ) -> Result<ConvertBatchSummary, String> {
@@ -912,6 +913,7 @@ pub async fn convert_images(
     let quality = request.quality;
     let resize_preset = request.resize_preset;
     let initial_completed = unauthorized_results.len();
+    let window_label = window.label().to_string();
 
     let mut results = tauri::async_runtime::spawn_blocking(move || {
         let completed_counter = Arc::new(AtomicUsize::new(initial_completed));
@@ -921,7 +923,8 @@ pub async fn convert_images(
                 .map(|path| {
                     let result = convert_single_path(path, target_format, quality, resize_preset);
                     let completed = completed_counter.fetch_add(1, Ordering::Relaxed) + 1;
-                    let _ = app.emit(
+                    let _ = app.emit_to(
+                        &window_label,
                         "convert-progress",
                         ConvertProgressEvent {
                             completed,

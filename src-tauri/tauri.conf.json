@@ -15,7 +15,7 @@
         "label": "main",
         "title": "Noku",
         "width": 900,
-        "height": 440,
+        "height": 460,
         "resizable": false,
         "decorations": false,
         "transparent": true,
