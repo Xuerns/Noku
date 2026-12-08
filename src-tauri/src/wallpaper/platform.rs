@@ -1,7 +1,7 @@
-#[cfg(target_os = "windows")]
-use super::library::{WallpaperFitMode, strip_verbatim_prefix};
 #[cfg(not(target_os = "windows"))]
 use super::library::WallpaperFitMode;
+#[cfg(target_os = "windows")]
+use super::library::{WallpaperFitMode, strip_verbatim_prefix};
 use std::path::{Path, PathBuf};
 
 #[cfg(target_os = "windows")]

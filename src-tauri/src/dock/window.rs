@@ -137,10 +137,7 @@ fn reconcile_windows_now(app: &AppHandle, move_follow_to_cursor: bool) {
 
     let mode = hit_state.display_mode();
     let topology = MonitorTopology::capture(&main_window);
-    let cursor_pos = main_window
-        .cursor_position()
-        .ok()
-        .map(|pos| (pos.x, pos.y));
+    let cursor_pos = main_window.cursor_position().ok().map(|pos| (pos.x, pos.y));
 
     let main_target = match mode {
         DisplayMode::Primary | DisplayMode::All => topology.primary_monitor(),
@@ -264,10 +261,7 @@ fn start_hover_watcher(watch_app: AppHandle) {
             }
 
             let mode = state.display_mode();
-            let cursor_pos = main_window
-                .cursor_position()
-                .ok()
-                .map(|pos| (pos.x, pos.y));
+            let cursor_pos = main_window.cursor_position().ok().map(|pos| (pos.x, pos.y));
 
             monitor_check_ticks = monitor_check_ticks.saturating_add(1);
             if monitor_check_ticks >= MONITOR_CHECK_INTERVAL_TICKS || last_topology.is_none() {

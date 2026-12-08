@@ -132,9 +132,7 @@ impl MonitorTopology {
             return Some(found);
         }
         if self.monitors.is_empty() {
-            return self
-                .primary
-                .filter(|monitor| monitor.contains_point(x, y));
+            return self.primary.filter(|monitor| monitor.contains_point(x, y));
         }
         None
     }
@@ -346,9 +344,18 @@ mod tests {
 
     #[test]
     fn display_mode_roundtrips_through_u8() {
-        assert_eq!(DisplayMode::from_u8(DisplayMode::Primary.to_u8()), DisplayMode::Primary);
-        assert_eq!(DisplayMode::from_u8(DisplayMode::Follow.to_u8()), DisplayMode::Follow);
-        assert_eq!(DisplayMode::from_u8(DisplayMode::All.to_u8()), DisplayMode::All);
+        assert_eq!(
+            DisplayMode::from_u8(DisplayMode::Primary.to_u8()),
+            DisplayMode::Primary
+        );
+        assert_eq!(
+            DisplayMode::from_u8(DisplayMode::Follow.to_u8()),
+            DisplayMode::Follow
+        );
+        assert_eq!(
+            DisplayMode::from_u8(DisplayMode::All.to_u8()),
+            DisplayMode::All
+        );
         assert_eq!(DisplayMode::from_u8(99), DisplayMode::Primary);
     }
 

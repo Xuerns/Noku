@@ -157,10 +157,7 @@ pub(super) fn load_config_from_disk(app: &AppHandle) -> Option<WallpaperConfig> 
     serde_json::from_str::<WallpaperConfig>(&raw).ok()
 }
 
-pub(super) fn save_config_to_disk(
-    app: &AppHandle,
-    config: &WallpaperConfig,
-) -> Result<(), String> {
+pub(super) fn save_config_to_disk(app: &AppHandle, config: &WallpaperConfig) -> Result<(), String> {
     let path = config_path(app).ok_or_else(|| String::from("Unable to locate config directory"))?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)

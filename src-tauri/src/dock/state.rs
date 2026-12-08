@@ -310,11 +310,13 @@ impl DockHitState {
             return vec![String::from(MAIN_WINDOW_LABEL)];
         };
         let mut labels: Vec<String> = guard.keys().cloned().collect();
-        labels.sort_by(|a, b| match (a == MAIN_WINDOW_LABEL, b == MAIN_WINDOW_LABEL) {
-            (true, false) => std::cmp::Ordering::Less,
-            (false, true) => std::cmp::Ordering::Greater,
-            _ => a.cmp(b),
-        });
+        labels.sort_by(
+            |a, b| match (a == MAIN_WINDOW_LABEL, b == MAIN_WINDOW_LABEL) {
+                (true, false) => std::cmp::Ordering::Less,
+                (false, true) => std::cmp::Ordering::Greater,
+                _ => a.cmp(b),
+            },
+        );
         labels
     }
 
@@ -342,10 +344,7 @@ impl DockHitState {
             return false;
         };
         guard.get(MAIN_WINDOW_LABEL).is_some_and(|state| {
-            state.expanded
-                || state.pinned
-                || state.dragging_files
-                || state.open_grace_ticks > 0
+            state.expanded || state.pinned || state.dragging_files || state.open_grace_ticks > 0
         })
     }
 
