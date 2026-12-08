@@ -26,9 +26,10 @@ function writeWelcomeCompleted() {
 
 export function createWelcomeController(
   isTauriRuntime: boolean,
-  onExpandRequest?: () => void
+  onExpandRequest?: () => void,
+  isPrimaryWindow = true
 ) {
-  let active = $state<boolean>(!readWelcomeCompleted());
+  let active = $state<boolean>(isPrimaryWindow && !readWelcomeCompleted());
   let step = $state<number>(0);
   let styleInteracted = $state<boolean>(false);
 
@@ -90,7 +91,20 @@ export function createWelcomeController(
     if (active) {
       requestOpen();
     }
-    return () => {};
+    if (typeof window === "undefined") {
+      return () => {};
+    }
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === WELCOME_COMPLETED_STORAGE_KEY && readWelcomeCompleted()) {
+        active = false;
+        step = 0;
+        styleInteracted = false;
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+    };
   }
 
   return {

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   formatBytes,
   formatSavingsDelta,
@@ -493,12 +493,28 @@ export function createConverterController(
     let disposed = false;
     const unlisteners: (() => void)[] = [];
 
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === FORMAT_STORAGE_KEY) {
+        targetFormat = readStoredFormat();
+      } else if (event.key === QUALITY_STORAGE_KEY) {
+        quality = readStoredQuality();
+      } else if (event.key === RESIZE_STORAGE_KEY) {
+        resizePreset = readStoredResizePreset();
+      }
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("storage", handleStorage);
+    }
+
     if (isTauriRuntime) {
-      listen<boolean>("dock-drag-state", (event) => {
-        if (!disposed) {
-          isDraggingOver = event.payload;
-        }
-      })
+      const currentWindow = getCurrentWebviewWindow();
+
+      currentWindow
+        .listen<boolean>("dock-drag-state", (event) => {
+          if (!disposed) {
+            isDraggingOver = event.payload;
+          }
+        })
         .then((unlisten) => {
           if (disposed) {
             unlisten();
@@ -508,12 +524,13 @@ export function createConverterController(
         })
         .catch(() => {});
 
-      listen<string[]>("dock-files-dropped", (event) => {
-        if (!disposed) {
-          isDraggingOver = false;
-          ingestPaths(event.payload, false);
-        }
-      })
+      currentWindow
+        .listen<string[]>("dock-files-dropped", (event) => {
+          if (!disposed) {
+            isDraggingOver = false;
+            ingestPaths(event.payload, false);
+          }
+        })
         .then((unlisten) => {
           if (disposed) {
             unlisten();
@@ -523,11 +540,12 @@ export function createConverterController(
         })
         .catch(() => {});
 
-      listen<ConvertProgressEvent>("convert-progress", (event) => {
-        if (!disposed) {
-          progress = event.payload;
-        }
-      })
+      currentWindow
+        .listen<ConvertProgressEvent>("convert-progress", (event) => {
+          if (!disposed) {
+            progress = event.payload;
+          }
+        })
         .then((unlisten) => {
           if (disposed) {
             unlisten();
@@ -541,6 +559,9 @@ export function createConverterController(
     return () => {
       disposed = true;
       clearNoticeTimer();
+      if (typeof window !== "undefined") {
+        window.removeEventListener("storage", handleStorage);
+      }
       for (const unlisten of unlisteners) {
         unlisten();
       }

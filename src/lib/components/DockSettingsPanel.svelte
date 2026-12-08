@@ -1,13 +1,19 @@
 <script lang="ts">
   import { dev } from "$app/environment";
   import { MASCOT } from "$lib/assets/mascot";
-  import type { DockStyle, MascotMode, ThemeMode } from "$lib/types/dock";
+  import type {
+    DisplayMode,
+    DockStyle,
+    MascotMode,
+    ThemeMode,
+  } from "$lib/types/dock";
 
   interface Props {
     theme: ThemeMode;
     systemScheme: "light" | "dark";
     dynamicWidth: boolean;
     dockStyle: DockStyle;
+    displayMode: DisplayMode;
     mascotMode: MascotMode;
     autostart: boolean;
     autostartPending: boolean;
@@ -15,6 +21,7 @@
     onSelectTheme: (mode: ThemeMode) => void;
     onChangeDynamicWidth: (enabled: boolean) => void;
     onSelectDockStyle: (style: DockStyle) => void;
+    onSelectDisplayMode: (mode: DisplayMode) => void;
     onSelectMascotMode: (mode: MascotMode) => void;
     onChangeAutostart: (enabled: boolean) => void;
     onReplayWelcome?: () => void;
@@ -26,6 +33,7 @@
     systemScheme,
     dynamicWidth,
     dockStyle,
+    displayMode,
     mascotMode,
     autostart,
     autostartPending,
@@ -33,6 +41,7 @@
     onSelectTheme,
     onChangeDynamicWidth,
     onSelectDockStyle,
+    onSelectDisplayMode,
     onSelectMascotMode,
     onChangeAutostart,
     onReplayWelcome,
@@ -42,6 +51,12 @@
   const styleOptions: readonly { id: DockStyle; label: string }[] = [
     { id: "notch", label: "Notch" },
     { id: "capsule", label: "Capsule" },
+  ];
+
+  const displayOptions: readonly { id: DisplayMode; label: string }[] = [
+    { id: "primary", label: "Primary" },
+    { id: "follow", label: "Follow" },
+    { id: "all", label: "All" },
   ];
 
   const themeOptions: readonly { id: ThemeMode; label: string }[] = [
@@ -57,6 +72,7 @@
   ];
 
   let styleRefs: Partial<Record<DockStyle, HTMLButtonElement | null>> = {};
+  let displayRefs: Partial<Record<DisplayMode, HTMLButtonElement | null>> = {};
   let themeRefs: Partial<Record<ThemeMode, HTMLButtonElement | null>> = {};
   let mascotRefs: Partial<Record<MascotMode, HTMLButtonElement | null>> = {};
 
@@ -85,6 +101,25 @@
       const next = styleOptions[(idx - 1 + styleOptions.length) % styleOptions.length];
       onSelectDockStyle(next.id);
       styleRefs[next.id]?.focus();
+    }
+  }
+
+  function handleDisplayKeydown(event: KeyboardEvent) {
+    const idx = displayOptions.findIndex((option) => option.id === displayMode);
+    if (idx === -1) {
+      return;
+    }
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = displayOptions[(idx + 1) % displayOptions.length];
+      onSelectDisplayMode(next.id);
+      displayRefs[next.id]?.focus();
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next =
+        displayOptions[(idx - 1 + displayOptions.length) % displayOptions.length];
+      onSelectDisplayMode(next.id);
+      displayRefs[next.id]?.focus();
     }
   }
 
@@ -125,7 +160,8 @@
   }
 </script>
 
-<div class="dock-scroll flex h-full w-full flex-col justify-center gap-1.5 overflow-y-auto px-5 py-2.5">
+<div class="dock-scroll flex h-full w-full flex-col overflow-y-auto px-5 py-2.5">
+  <div class="my-auto flex w-full flex-col gap-1.5">
   <div class="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-3.5 py-1">
     <div class="min-w-0">
       <h2 class="text-[12px] leading-snug font-medium text-fg">
@@ -186,6 +222,94 @@
             >
               <path d="M3 5h18" opacity="0.45" />
               <rect x="5" y="10" width="14" height="6" rx="3" />
+            </svg>
+          {/if}
+          <span>{option.label}</span>
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-3.5 py-1">
+    <div class="min-w-0">
+      <h2 class="text-[12px] leading-snug font-medium text-fg">
+        Display
+      </h2>
+      <p class="truncate text-[10.5px] leading-snug text-fg-subtle">
+        {#if displayMode === "follow"}
+          Single dock follows the active cursor display
+        {:else if displayMode === "all"}
+          Show dock simultaneously on all active displays
+        {:else}
+          Show only on primary display with auto-fallback
+        {/if}
+      </p>
+    </div>
+
+    <div
+      role="radiogroup"
+      aria-label="Display mode"
+      class="flex shrink-0 items-center gap-1 rounded-lg border border-line bg-dock p-0.5"
+    >
+      {#each displayOptions as option (option.id)}
+        {@const selected = displayMode === option.id}
+        <button
+          bind:this={displayRefs[option.id]}
+          type="button"
+          role="radio"
+          aria-checked={selected}
+          tabindex={selected ? 0 : -1}
+          class={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] leading-none font-medium transition-colors duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg ${
+            selected
+              ? "bg-accent text-accent-fg"
+              : "text-fg-muted hover:bg-surface-hover hover:text-fg"
+          }`}
+          onclick={() => onSelectDisplayMode(option.id)}
+          onkeydown={handleDisplayKeydown}
+        >
+          {#if option.id === "primary"}
+            <svg
+              class="size-3.5 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <path d="M8 21h8" />
+              <path d="M12 17v4" />
+            </svg>
+          {:else if option.id === "follow"}
+            <svg
+              class="size-3.5 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 3l14 9-6.5 1.5L9 20 5 3Z" />
+            </svg>
+          {:else}
+            <svg
+              class="size-3.5 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="2" y="4" width="9" height="11" rx="1.5" />
+              <rect x="13" y="4" width="9" height="11" rx="1.5" />
+              <path d="M5 19h3" />
+              <path d="M16 19h3" />
             </svg>
           {/if}
           <span>{option.label}</span>
@@ -427,5 +551,6 @@
         Star on GitHub
       </button>
     </div>
+  </div>
   </div>
 </div>
