@@ -30,6 +30,7 @@ Noku sits at the top edge of your screen, either flush as a notch or floating as
 - Control Windows media playback through SMTC with spinning vinyl artwork, timeline scrubbing, and synced LRC or plain lyrics.
 - Convert and resize images locally in parallel by dragging files onto the dock or using the file picker. Supports PNG, JPG, WebP, AVIF, ICO, SVG, TIFF, GIF, BMP, and QOI.
 - Browse in-memory clipboard history filtered by text, rich text, URLs, or images, pause capture when needed, and jot quick notes in the scratchpad.
+- Run an automatic Pomodoro cycle with focus, short break, and long break phases, persistent deadlines, OS notifications, an audible alert, and collapsed dock status.
 - Pick a single local folder to browse paginated wallpaper thumbnails, preview `Fill`, `Fit`, `Stretch`, and `Center` modes, and apply wallpapers through the Windows Shell.
 - Keep Noku in the System Tray with single-instance protection, optional launch at Windows sign-in, and Light, Dark, or System themes.
 

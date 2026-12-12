@@ -1,4 +1,10 @@
-export type DockTabId = "media" | "convert" | "clipboard" | "wallpaper" | "settings";
+export type DockTabId =
+  | "media"
+  | "convert"
+  | "clipboard"
+  | "wallpaper"
+  | "pomodoro"
+  | "settings";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -23,6 +29,7 @@ export const DOCK_TABS: readonly DockTabItem[] = [
   { id: "convert", label: "Convert" },
   { id: "clipboard", label: "Clipboard" },
   { id: "wallpaper", label: "Wallpaper" },
+  { id: "pomodoro", label: "Pomodoro" },
   { id: "settings", label: "Settings" },
 ];
 
@@ -40,14 +47,19 @@ export function getDockExpandedDimensions(
       ? { width: 816, height: 356 }
       : { width: 800, height: 336 };
   }
+  if (tab === "pomodoro") {
+    return style === "capsule"
+      ? { width: 816, height: 300 }
+      : { width: 800, height: 284 };
+  }
   if (tab === "settings") {
     return style === "capsule"
-      ? { width: 696, height: 416 }
-      : { width: 680, height: 396 };
+      ? { width: 816, height: 416 }
+      : { width: 800, height: 396 };
   }
   return style === "capsule"
-    ? { width: 696, height: 212 }
-    : { width: 680, height: 192 };
+    ? { width: 816, height: 212 }
+    : { width: 800, height: 192 };
 }
 
 export function getWelcomeExpandedDimensions(

@@ -10,6 +10,8 @@
   import DockMediaCompact from "$lib/components/DockMediaCompact.svelte";
   import DockMediaExpanded from "$lib/components/DockMediaExpanded.svelte";
   import DockMenuBar from "$lib/components/DockMenuBar.svelte";
+  import DockPomodoroCompact from "$lib/components/DockPomodoroCompact.svelte";
+  import DockPomodoroPanel from "$lib/components/DockPomodoroPanel.svelte";
   import DockSavedCompact from "$lib/components/DockSavedCompact.svelte";
   import DockSavedToast from "$lib/components/DockSavedToast.svelte";
   import DockSettingsPanel from "$lib/components/DockSettingsPanel.svelte";
@@ -23,6 +25,7 @@
     type PreviewMediaMode,
   } from "$lib/stores/media.svelte";
   import { createDockPreferences } from "$lib/stores/preferences.svelte";
+  import { createPomodoroController } from "$lib/stores/pomodoro.svelte";
   import { createPowerController } from "$lib/stores/power.svelte";
   import { createWallpaperController } from "$lib/stores/wallpaper.svelte";
   import { createWelcomeController } from "$lib/stores/welcome.svelte";
@@ -55,6 +58,10 @@
   });
   const clipboardController = createClipboardController(isTauriRuntime);
   const wallpaperController = createWallpaperController(isTauriRuntime);
+  const pomodoroController = createPomodoroController(
+    isTauriRuntime,
+    isPrimaryWindow
+  );
   const powerController = createPowerController(isTauriRuntime);
   const welcomeController = createWelcomeController(
     isTauriRuntime,
@@ -167,6 +174,7 @@
     const stopConverter = converterController.mount();
     const stopClipboard = clipboardController.mount();
     const stopWallpaper = wallpaperController.mount();
+    const stopPomodoro = pomodoroController.mount();
     const stopPower = powerController.mount();
     const stopWelcome = welcomeController.mount();
 
@@ -205,6 +213,7 @@
       stopConverter();
       stopClipboard();
       stopWallpaper();
+      stopPomodoro();
       stopPower();
       stopWelcome();
       unlistenHover?.();
@@ -336,6 +345,21 @@
         {#if converterController.savedNotice}
           <DockSavedCompact
             text={converterController.savedNotice.compactText}
+            onNaturalWidth={handleCompactWidth}
+          />
+        {:else if pomodoroController.activeNotification}
+          <DockPomodoroCompact
+            phaseLabel={pomodoroController.phaseLabel}
+            timeText={pomodoroController.timeText}
+            status={pomodoroController.state.status}
+            notification={pomodoroController.activeNotification}
+            onNaturalWidth={handleCompactWidth}
+          />
+        {:else if pomodoroController.isActive}
+          <DockPomodoroCompact
+            phaseLabel={pomodoroController.phaseLabel}
+            timeText={pomodoroController.timeText}
+            status={pomodoroController.state.status}
             onNaturalWidth={handleCompactWidth}
           />
         {:else if mediaController.state.active}
@@ -535,6 +559,29 @@
               onSelectItem={wallpaperController.selectItem}
               onSelectFitMode={wallpaperController.setFitMode}
               onApplyWallpaper={wallpaperController.applyWallpaper}
+            />
+          </div>
+
+          <div
+            role="tabpanel"
+            aria-labelledby="dock-tab-pomodoro"
+            class="[grid-area:1/1] min-h-0 min-w-0 overflow-hidden"
+            hidden={activeTab !== "pomodoro"}
+          >
+            <DockPomodoroPanel
+              state={pomodoroController.state}
+              timeText={pomodoroController.timeText}
+              phaseLabel={pomodoroController.phaseLabel}
+              progress={pomodoroController.progress}
+              interactive={isTauriRuntime}
+              errorMessage={pomodoroController.errorMessage}
+              onStart={pomodoroController.start}
+              onPause={pomodoroController.pause}
+              onResume={pomodoroController.resume}
+              onSkip={pomodoroController.skip}
+              onReset={pomodoroController.reset}
+              onResetCycle={pomodoroController.resetCycle}
+              onUpdateSettings={pomodoroController.updateSettings}
             />
           </div>
 

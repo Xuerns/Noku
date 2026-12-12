@@ -3,6 +3,7 @@ mod converter;
 mod dock;
 mod lyrics;
 mod media;
+mod pomodoro;
 mod power;
 mod tray;
 mod wallpaper;
@@ -31,6 +32,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(dock::DockHitState::new())
         .manage(tray::TrayState::new())
         .manage(media::MediaController::new())
@@ -38,6 +40,7 @@ pub fn run() {
         .manage(converter::ConverterAccessState::new())
         .manage(clipboard::ClipboardManager::new())
         .manage(wallpaper::WallpaperManager::new())
+        .manage(pomodoro::PomodoroRuntime::new())
         .invoke_handler(tauri::generate_handler![
             dock::set_collapsed_width,
             dock::set_expanded_size,
@@ -74,7 +77,15 @@ pub fn run() {
             wallpaper::get_wallpapers_page,
             wallpaper::get_wallpaper_preview,
             wallpaper::apply_wallpaper,
-            wallpaper::open_wallpaper_directory
+            wallpaper::open_wallpaper_directory,
+            pomodoro::pomodoro_get_state,
+            pomodoro::pomodoro_start,
+            pomodoro::pomodoro_pause,
+            pomodoro::pomodoro_resume,
+            pomodoro::pomodoro_skip,
+            pomodoro::pomodoro_reset,
+            pomodoro::pomodoro_reset_cycle,
+            pomodoro::pomodoro_update_settings
         ])
         .setup(|app| {
             let controller = app.state::<media::MediaController>();
@@ -85,6 +96,9 @@ pub fn run() {
 
             tray::setup_tray(app.handle())?;
             dock::setup_dock(app.handle());
+
+            let pomodoro_runtime = app.state::<pomodoro::PomodoroRuntime>();
+            pomodoro_runtime.start(app.handle().clone());
 
             Ok(())
         })
