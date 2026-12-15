@@ -447,6 +447,53 @@
     animation-play-state: paused;
   }
 
+  .pomo-alert-wave {
+    transform-origin: center;
+  }
+
+  .pomo-alert-countdown {
+    transform-origin: left center;
+    animation: toast-countdown var(--alert-duration, 5000ms) linear forwards;
+  }
+
+  .pomo-alert-enter {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pomo-alert-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+  }
+
+  .pomo-alert-ripple {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pomo-alert-wave-1 {
+      animation: pomo-wave 780ms ease-in-out infinite;
+    }
+
+    .pomo-alert-wave-2 {
+      animation: pomo-wave 640ms ease-in-out 120ms infinite;
+    }
+
+    .pomo-alert-wave-3 {
+      animation: pomo-wave 860ms ease-in-out 240ms infinite;
+    }
+
+    .pomo-alert-wave-4 {
+      animation: pomo-wave 700ms ease-in-out 360ms infinite;
+    }
+
+    .pomo-alert-ripple-1 {
+      animation: pomo-ripple 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .pomo-alert-ripple-2 {
+      animation: pomo-ripple 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.9s infinite;
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .lyric-track {
       transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -684,5 +731,37 @@
   }
   to {
     transform: scaleX(0);
+  }
+}
+
+@keyframes pomo-wave {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes pomo-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.13);
+    opacity: 0;
+  }
+}
+
+@keyframes pomo-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

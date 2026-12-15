@@ -115,6 +115,12 @@
               <path d="m22 15-5-5L7 18" />
               <path d="M8 21h8" />
             </svg>
+          {:else if tab.id === "pomodoro"}
+            <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="13" r="8" />
+              <path d="M12 9v4l2.5 2" />
+              <path d="M9 2h6" />
+            </svg>
           {:else}
             <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3" />
@@ -172,6 +178,12 @@
               <circle cx="8" cy="9.5" r="1.4" />
               <path d="m22 15-5-5L7 18" />
               <path d="M8 21h8" />
+            </svg>
+          {:else if tab.id === "pomodoro"}
+            <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="13" r="8" />
+              <path d="M12 9v4l2.5 2" />
+              <path d="M9 2h6" />
             </svg>
           {:else}
             <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
