@@ -35,7 +35,8 @@ export const DOCK_TABS: readonly DockTabItem[] = [
 
 export function getDockExpandedDimensions(
   tab: DockTabId,
-  style: DockStyle
+  style: DockStyle,
+  pomodoroView: "timer" | "settings" | "settings-custom" = "timer"
 ): DockExpandedDimensions {
   if (tab === "wallpaper") {
     return style === "capsule"
@@ -48,6 +49,16 @@ export function getDockExpandedDimensions(
       : { width: 800, height: 336 };
   }
   if (tab === "pomodoro") {
+    if (pomodoroView === "settings-custom") {
+      return style === "capsule"
+        ? { width: 816, height: 344 }
+        : { width: 800, height: 328 };
+    }
+    if (pomodoroView === "settings") {
+      return style === "capsule"
+        ? { width: 816, height: 276 }
+        : { width: 800, height: 260 };
+    }
     return style === "capsule"
       ? { width: 816, height: 264 }
       : { width: 800, height: 248 };

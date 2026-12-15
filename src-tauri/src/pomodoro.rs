@@ -1,20 +1,26 @@
 mod clock;
 mod machine;
 mod notify;
+mod sound;
 mod storage;
 
 use chrono::{DateTime, Local};
 use clock::{Clock, SystemClock, duration_to_ms, system_time_to_ms};
-use machine::{PomodoroEffect, PomodoroEvent, PomodoroSettings, PomodoroSnapshot, PomodoroState};
+use machine::{
+    AlertSoundPreset, CLIP_DEFAULT_DURATION_MS, PomodoroEffect, PomodoroEvent, PomodoroSettings,
+    PomodoroSnapshot, PomodoroState,
+};
 use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
+use tauri_plugin_dialog::{DialogExt, FilePath};
 use thiserror::Error;
 
 const STATE_EVENT: &str = "pomodoro://state";
+const ALERT_DISMISS_EVENT: &str = "pomodoro://alert-dismiss";
 const TICK_INTERVAL_MS: u64 = 250;
 
 pub struct PomodoroRuntime {
@@ -282,4 +288,62 @@ pub(crate) fn pomodoro_update_settings(
     settings: PomodoroSettings,
 ) -> Result<PomodoroSnapshot, PomodoroCommandError> {
     runtime.apply(&app, PomodoroEvent::UpdateSettings(settings))
+}
+
+#[tauri::command]
+pub(crate) async fn pomodoro_pick_custom_sound(
+    app: AppHandle,
+) -> Result<Option<sound::PickedCustomSound>, String> {
+    let dialog_app = app.clone();
+    let selected = tauri::async_runtime::spawn_blocking(move || {
+        dialog_app
+            .dialog()
+            .file()
+            .set_title("Select Pomodoro alert sound")
+            .add_filter("Audio", sound::SUPPORTED_AUDIO_EXTENSIONS)
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|error| format!("File picker task failed: {error}"))?;
+
+    let Some(file_path) = selected else {
+        return Ok(None);
+    };
+
+    let path = match file_path {
+        FilePath::Path(path) => path,
+        FilePath::Url(_) => return Err(String::from("Only local audio files are supported.")),
+    };
+
+    let stored = sound::store_custom_sound(&app, &path)?;
+    Ok(Some(stored))
+}
+
+#[tauri::command]
+pub(crate) fn pomodoro_read_custom_sound(app: AppHandle) -> Result<tauri::ipc::Response, String> {
+    let bytes = sound::read_custom_sound(&app)?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
+pub(crate) fn pomodoro_remove_custom_sound(
+    app: AppHandle,
+    runtime: State<'_, PomodoroRuntime>,
+) -> Result<PomodoroSnapshot, PomodoroCommandError> {
+    let _ = sound::remove_custom_sound(&app);
+    let current = runtime.snapshot()?;
+    let mut settings = current.settings;
+    settings.custom_sound_name = None;
+    settings.custom_sound_duration_ms = 0;
+    settings.clip_start_ms = 0;
+    settings.clip_duration_ms = CLIP_DEFAULT_DURATION_MS;
+    if settings.sound_preset == AlertSoundPreset::Custom {
+        settings.sound_preset = AlertSoundPreset::Chime;
+    }
+    runtime.apply(&app, PomodoroEvent::UpdateSettings(settings))
+}
+
+#[tauri::command]
+pub(crate) fn pomodoro_dismiss_alert(app: AppHandle) {
+    let _ = app.emit(ALERT_DISMISS_EVENT, ());
 }

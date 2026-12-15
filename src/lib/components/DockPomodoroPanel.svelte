@@ -1,9 +1,12 @@
 <script lang="ts">
   import DockPomodoroSettings from "$lib/components/DockPomodoroSettings.svelte";
-  import type {
-    PomodoroSettings,
-    PomodoroState,
+  import {
+    NOTIFICATION_DISPLAY_MS,
+    type PomodoroSettings,
+    type PomodoroState,
   } from "$lib/types/pomodoro";
+
+  export type PomodoroPanelView = "timer" | "settings" | "settings-custom";
 
   interface Props {
     state: PomodoroState;
@@ -12,6 +15,13 @@
     progress: number;
     interactive: boolean;
     errorMessage?: string | null;
+    customPeaks: number[];
+    customAudioLoading: boolean;
+    pickingSound: boolean;
+    previewPlaying: boolean;
+    previewProgress: number;
+    alertPlaying: boolean;
+    alertDurationMs?: number;
     onStart: () => void;
     onPause: () => void;
     onResume: () => void;
@@ -19,6 +29,12 @@
     onReset: () => void;
     onResetCycle: () => void;
     onUpdateSettings: (settings: PomodoroSettings) => void;
+    onPickCustomSound: () => void;
+    onRemoveCustomSound: () => void;
+    onTogglePreview: () => void;
+    onStopPreview: () => void;
+    onDismissAlert: () => void;
+    onViewChange?: (view: PomodoroPanelView) => void;
   }
 
   let {
@@ -28,6 +44,13 @@
     progress,
     interactive,
     errorMessage = null,
+    customPeaks,
+    customAudioLoading,
+    pickingSound,
+    previewPlaying,
+    previewProgress,
+    alertPlaying,
+    alertDurationMs = NOTIFICATION_DISPLAY_MS,
     onStart,
     onPause,
     onResume,
@@ -35,6 +58,12 @@
     onReset,
     onResetCycle,
     onUpdateSettings,
+    onPickCustomSound,
+    onRemoveCustomSound,
+    onTogglePreview,
+    onStopPreview,
+    onDismissAlert,
+    onViewChange,
   }: Props = $props();
 
   const RADIUS = 56;
@@ -63,6 +92,19 @@
   let clampedProgress = $derived(Math.min(1, Math.max(0, progress)));
   let dashOffset = $derived(CIRCUMFERENCE * (1 - clampedProgress));
   let tipDegrees = $derived(clampedProgress * 360);
+
+  let panelView = $derived.by<PomodoroPanelView>(() => {
+    if (!settingsOpen) {
+      return "timer";
+    }
+    return snapshot.settings.soundPreset === "custom"
+      ? "settings-custom"
+      : "settings";
+  });
+
+  $effect(() => {
+    onViewChange?.(panelView);
+  });
 
   let headline = $derived.by(() => {
     if (snapshot.status === "running") {
@@ -119,11 +161,25 @@
     return `${sessionsUntilLongBreak} focus ${sessionsUntilLongBreak === 1 ? "session" : "sessions"} until long break`;
   });
 
+  function closeSettings() {
+    onStopPreview();
+    settingsOpen = false;
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent) {
+    if (event.key === "Escape" && alertPlaying) {
+      event.preventDefault();
+      onDismissAlert();
+    }
+  }
+
   const primaryButton =
     "inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[12px] leading-none font-medium text-accent-fg transition-all duration-150 hover:not-disabled:bg-accent-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:cursor-default disabled:opacity-45";
   const ghostButton =
     "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px] leading-none font-medium text-fg-muted transition-all duration-150 hover:not-disabled:bg-surface-hover hover:not-disabled:text-fg active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg disabled:cursor-default disabled:opacity-40";
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 <div class="flex h-full w-full flex-col">
   {#if settingsOpen}
@@ -132,8 +188,17 @@
       {interactive}
       {errorMessage}
       {timerActive}
-      onBack={() => (settingsOpen = false)}
+      {customPeaks}
+      {customAudioLoading}
+      {pickingSound}
+      {previewPlaying}
+      {previewProgress}
+      onBack={closeSettings}
       onUpdate={onUpdateSettings}
+      {onPickCustomSound}
+      {onRemoveCustomSound}
+      {onTogglePreview}
+      {onStopPreview}
     />
   {:else}
     <div class="flex min-h-0 flex-1 items-center gap-6 px-6 py-3.5">
@@ -153,6 +218,27 @@
               <stop offset="100%" stop-color="var(--dock-accent-bg)" />
             </linearGradient>
           </defs>
+
+          {#if alertPlaying}
+            <circle
+              cx="64"
+              cy="64"
+              r={RADIUS}
+              fill="none"
+              stroke="var(--dock-accent-bg)"
+              stroke-width="2"
+              class="pomo-alert-ripple pomo-alert-ripple-1"
+            />
+            <circle
+              cx="64"
+              cy="64"
+              r={RADIUS}
+              fill="none"
+              stroke="var(--dock-accent-bg)"
+              stroke-width="2"
+              class="pomo-alert-ripple pomo-alert-ripple-2"
+            />
+          {/if}
 
           <circle
             cx="64"
@@ -291,32 +377,67 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-3">
-          <div
-            class="flex min-w-0 flex-1 items-center gap-1.5"
-            aria-label={`Focus cycle progress: ${completedInCycle} of ${totalCycle}`}
-          >
-            {#each cycleSlots as slot (slot)}
-              {@const isDone = slot < completedInCycle}
-              {@const isCurrent =
-                slot === completedInCycle &&
-                snapshot.phase === "focus" &&
-                timerActive}
+        {#if alertPlaying}
+          <div class="pomo-alert-enter relative flex items-center justify-between gap-3 overflow-hidden rounded-xl bg-surface-subtle px-3 py-2">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span class="flex h-3.5 shrink-0 items-center gap-[2.5px]" aria-hidden="true">
+                <span class="pomo-alert-wave pomo-alert-wave-1 h-full w-[2.5px] rounded-full bg-accent"></span>
+                <span class="pomo-alert-wave pomo-alert-wave-2 h-full w-[2.5px] rounded-full bg-accent"></span>
+                <span class="pomo-alert-wave pomo-alert-wave-3 h-full w-[2.5px] rounded-full bg-accent"></span>
+                <span class="pomo-alert-wave pomo-alert-wave-4 h-full w-[2.5px] rounded-full bg-accent"></span>
+              </span>
+              <span class="truncate text-[11.5px] leading-none font-medium text-fg">
+                Alert playing
+              </span>
+            </div>
+
+            <button
+              type="button"
+              class="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] leading-none font-medium text-accent transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-fg"
+              onclick={onDismissAlert}
+            >
+              <svg class="size-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <rect x="3" y="3" width="10" height="10" rx="2" />
+              </svg>
+              Stop alert
+            </button>
+
+            {#key snapshot.lastNotification?.id ?? 0}
               <span
-                class={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
-                  isDone
-                    ? "bg-accent"
-                    : isCurrent
-                      ? "bg-accent/45"
-                      : "bg-surface"
-                }`}
+                class="pomo-alert-countdown pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-accent"
+                style={`--alert-duration: ${alertDurationMs}ms;`}
+                aria-hidden="true"
               ></span>
-            {/each}
+            {/key}
           </div>
-          <span class="shrink-0 font-mono text-[10.5px] leading-none tabular-nums text-fg-subtle">
-            {completedInCycle}/{totalCycle}
-          </span>
-        </div>
+        {:else}
+          <div class="flex items-center gap-3">
+            <div
+              class="flex min-w-0 flex-1 items-center gap-1.5"
+              aria-label={`Focus cycle progress: ${completedInCycle} of ${totalCycle}`}
+            >
+              {#each cycleSlots as slot (slot)}
+                {@const isDone = slot < completedInCycle}
+                {@const isCurrent =
+                  slot === completedInCycle &&
+                  snapshot.phase === "focus" &&
+                  timerActive}
+                <span
+                  class={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
+                    isDone
+                      ? "bg-accent"
+                      : isCurrent
+                        ? "bg-accent/45"
+                        : "bg-surface"
+                  }`}
+                ></span>
+              {/each}
+            </div>
+            <span class="shrink-0 font-mono text-[10.5px] leading-none tabular-nums text-fg-subtle">
+              {completedInCycle}/{totalCycle}
+            </span>
+          </div>
+        {/if}
 
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1">

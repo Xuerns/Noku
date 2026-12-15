@@ -10,6 +10,11 @@ pub const LONG_BREAK_MAX_MINUTES: u32 = 120;
 pub const SESSIONS_MIN: u32 = 1;
 pub const SESSIONS_MAX: u32 = 12;
 pub const VOLUME_MAX: u8 = 100;
+pub const CUSTOM_SOUND_MIN_DURATION_MS: u32 = 500;
+pub const CUSTOM_SOUND_MAX_DURATION_MS: u32 = 300_000;
+pub const CLIP_MIN_DURATION_MS: u32 = 2_000;
+pub const CLIP_MAX_DURATION_MS: u32 = 15_000;
+pub const CLIP_DEFAULT_DURATION_MS: u32 = 8_000;
 
 const CLOCK_JUMP_THRESHOLD_MS: i64 = 2_000;
 const MINUTE_MS: i64 = 60_000;
@@ -50,6 +55,17 @@ pub enum Status {
     Paused,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AlertSoundPreset {
+    #[default]
+    Chime,
+    Bell,
+    Marimba,
+    Pulse,
+    Custom,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PomodoroSettings {
@@ -59,6 +75,11 @@ pub struct PomodoroSettings {
     pub sessions_before_long_break: u32,
     pub sound_enabled: bool,
     pub volume: u8,
+    pub sound_preset: AlertSoundPreset,
+    pub custom_sound_name: Option<String>,
+    pub custom_sound_duration_ms: u32,
+    pub clip_start_ms: u32,
+    pub clip_duration_ms: u32,
 }
 
 impl Default for PomodoroSettings {
@@ -70,6 +91,11 @@ impl Default for PomodoroSettings {
             sessions_before_long_break: 4,
             sound_enabled: true,
             volume: 70,
+            sound_preset: AlertSoundPreset::Chime,
+            custom_sound_name: None,
+            custom_sound_duration_ms: 0,
+            clip_start_ms: 0,
+            clip_duration_ms: CLIP_DEFAULT_DURATION_MS,
         }
     }
 }
@@ -104,6 +130,30 @@ impl PomodoroSettings {
             return Err(PomodoroError::InvalidSettings {
                 field: "volume",
                 reason: "must be between 0 and 100",
+            });
+        }
+        if self.custom_sound_duration_ms > 0 {
+            validate_range(
+                "customSoundDurationMs",
+                self.custom_sound_duration_ms,
+                CUSTOM_SOUND_MIN_DURATION_MS,
+                CUSTOM_SOUND_MAX_DURATION_MS,
+            )?;
+            let min_clip = CLIP_MIN_DURATION_MS.min(self.custom_sound_duration_ms);
+            let max_clip = CLIP_MAX_DURATION_MS.min(self.custom_sound_duration_ms);
+            validate_range("clipDurationMs", self.clip_duration_ms, min_clip, max_clip)?;
+            if self.clip_start_ms.saturating_add(self.clip_duration_ms)
+                > self.custom_sound_duration_ms
+            {
+                return Err(PomodoroError::InvalidSettings {
+                    field: "clipStartMs",
+                    reason: "exceeds the custom audio duration",
+                });
+            }
+        } else if self.sound_preset == AlertSoundPreset::Custom {
+            return Err(PomodoroError::InvalidSettings {
+                field: "customSound",
+                reason: "must select a valid custom audio file",
             });
         }
         Ok(())
@@ -902,6 +952,7 @@ mod tests {
             sessions_before_long_break: SESSIONS_MIN,
             sound_enabled: false,
             volume: 0,
+            ..PomodoroSettings::default()
         };
         let maximums = PomodoroSettings {
             focus_minutes: FOCUS_MAX_MINUTES,
@@ -910,9 +961,45 @@ mod tests {
             sessions_before_long_break: SESSIONS_MAX,
             sound_enabled: true,
             volume: VOLUME_MAX,
+            ..PomodoroSettings::default()
         };
         assert!(minimums.validate().is_ok());
         assert!(maximums.validate().is_ok());
+
+        let valid_custom = PomodoroSettings {
+            sound_preset: AlertSoundPreset::Custom,
+            custom_sound_name: Some(String::from("song.mp3")),
+            custom_sound_duration_ms: 180_000,
+            clip_start_ms: 45_000,
+            clip_duration_ms: 10_000,
+            ..PomodoroSettings::default()
+        };
+        assert!(valid_custom.validate().is_ok());
+
+        let invalid_custom_missing = PomodoroSettings {
+            sound_preset: AlertSoundPreset::Custom,
+            custom_sound_duration_ms: 0,
+            ..PomodoroSettings::default()
+        };
+        assert!(invalid_custom_missing.validate().is_err());
+
+        let invalid_custom_too_long = PomodoroSettings {
+            sound_preset: AlertSoundPreset::Custom,
+            custom_sound_duration_ms: CUSTOM_SOUND_MAX_DURATION_MS + 1,
+            clip_start_ms: 0,
+            clip_duration_ms: CLIP_DEFAULT_DURATION_MS,
+            ..PomodoroSettings::default()
+        };
+        assert!(invalid_custom_too_long.validate().is_err());
+
+        let invalid_clip_overflow = PomodoroSettings {
+            sound_preset: AlertSoundPreset::Custom,
+            custom_sound_duration_ms: 10_000,
+            clip_start_ms: 6_000,
+            clip_duration_ms: 6_000,
+            ..PomodoroSettings::default()
+        };
+        assert!(invalid_clip_overflow.validate().is_err());
 
         let cases = [
             (

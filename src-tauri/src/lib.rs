@@ -85,7 +85,11 @@ pub fn run() {
             pomodoro::pomodoro_skip,
             pomodoro::pomodoro_reset,
             pomodoro::pomodoro_reset_cycle,
-            pomodoro::pomodoro_update_settings
+            pomodoro::pomodoro_update_settings,
+            pomodoro::pomodoro_pick_custom_sound,
+            pomodoro::pomodoro_read_custom_sound,
+            pomodoro::pomodoro_remove_custom_sound,
+            pomodoro::pomodoro_dismiss_alert
         ])
         .setup(|app| {
             let controller = app.state::<media::MediaController>();

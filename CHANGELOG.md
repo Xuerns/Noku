@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 * **pomodoro:** move timer settings into the expanded Pomodoro tab and replace the native number spinners with segmented minus and plus steppers
 * **pomodoro:** hide timer settings behind a gear button that swaps the timer view for a settings view with a `Back` button
 * **pomodoro:** refine the expanded timer and settings UI with borderless icon and text actions (`Back`, `Skip`, `Reset`, and settings gear), phase-aware headings, a visual focus cycle progress bar, cleaner duration steppers, a grouped alert sound and volume bar, and a chronograph-style timer dial with precision ticks and a progress tip marker
+* **pomodoro:** add built-in alert sound presets (`Chime`, `Bell`, `Marimba`, `Pulse`), validated custom audio upload (`MP3`, `WAV`, `OGG`, `M4A`, max 10 MB, max 5 min) with a waveform range trimmer (`2-15s` clip) and live preview, animated wave and ripple alert states, and instant cross-window alert stop controls
 * **dock:** widen the expanded Media, Convert, Pomodoro, and Settings tabs to 816 px in capsule style and 800 px in notch style for more usable panel space
 
 ### Bug Fixes
