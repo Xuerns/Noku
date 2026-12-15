@@ -39,13 +39,30 @@
 
   const RADIUS = 56;
   const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+  const TICK_COUNT = 36;
+
+  const DIAL_TICKS = Array.from({ length: TICK_COUNT }, (_, index) => {
+    const angle = (index / TICK_COUNT) * Math.PI * 2 - Math.PI / 2;
+    const major = index % 3 === 0;
+    const innerR = major ? 43.5 : 45.5;
+    const outerR = 48.5;
+    return {
+      index,
+      major,
+      threshold: index / TICK_COUNT,
+      x1: 64 + innerR * Math.cos(angle),
+      y1: 64 + innerR * Math.sin(angle),
+      x2: 64 + outerR * Math.cos(angle),
+      y2: 64 + outerR * Math.sin(angle),
+    };
+  });
 
   let settingsOpen = $state(false);
   let timerActive = $derived(snapshot.status !== "idle");
   let isPaused = $derived(snapshot.status === "paused");
-  let dashOffset = $derived(
-    CIRCUMFERENCE * (1 - Math.min(1, Math.max(0, progress)))
-  );
+  let clampedProgress = $derived(Math.min(1, Math.max(0, progress)));
+  let dashOffset = $derived(CIRCUMFERENCE * (1 - clampedProgress));
+  let tipDegrees = $derived(clampedProgress * 360);
 
   let headline = $derived.by(() => {
     if (snapshot.status === "running") {
@@ -120,46 +137,106 @@
     />
   {:else}
     <div class="flex min-h-0 flex-1 items-center gap-6 px-6 py-3.5">
-      <div class="relative size-[140px] shrink-0">
+      <div class="relative size-[144px] shrink-0">
         <svg
-          class="absolute inset-0 size-full -rotate-90"
+          class="absolute inset-0 size-full overflow-visible"
           viewBox="0 0 128 128"
           aria-hidden="true"
         >
+          <defs>
+            <radialGradient id="pomo-dial-bg" cx="50%" cy="35%" r="68%">
+              <stop offset="0%" stop-color="var(--dock-surface)" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="var(--dock-surface-subtle)" stop-opacity="0.92" />
+            </radialGradient>
+            <linearGradient id="pomo-arc-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="var(--dock-accent-hover)" />
+              <stop offset="100%" stop-color="var(--dock-accent-bg)" />
+            </linearGradient>
+          </defs>
+
           <circle
             cx="64"
             cy="64"
-            r={RADIUS}
-            fill="none"
-            stroke="currentColor"
-            stroke-width="5"
-            class="text-surface"
+            r="51"
+            fill="url(#pomo-dial-bg)"
+            stroke="var(--dock-border)"
+            stroke-width="1"
           />
-          <circle
-            cx="64"
-            cy="64"
-            r={RADIUS}
-            fill="none"
-            stroke="currentColor"
-            stroke-width="5"
-            stroke-linecap="round"
-            stroke-dasharray={CIRCUMFERENCE}
-            stroke-dashoffset={dashOffset}
-            class={`transition-[stroke-dashoffset,color] duration-300 ease-out ${
-              isPaused ? "text-fg-muted" : "text-accent"
-            }`}
-          />
+
+          <g>
+            {#each DIAL_TICKS as tick (tick.index)}
+              {@const lit = clampedProgress > 0 && tick.threshold <= clampedProgress}
+              <line
+                x1={tick.x1}
+                y1={tick.y1}
+                x2={tick.x2}
+                y2={tick.y2}
+                stroke="currentColor"
+                stroke-width={tick.major ? "1.35" : "0.9"}
+                stroke-linecap="round"
+                class={lit
+                  ? isPaused
+                    ? "text-fg-muted/60"
+                    : "text-accent/70"
+                  : tick.major
+                    ? "text-fg-subtle/40"
+                    : "text-fg-subtle/20"}
+              />
+            {/each}
+          </g>
+
+          <g transform="rotate(-90 64 64)">
+            <circle
+              cx="64"
+              cy="64"
+              r={RADIUS}
+              fill="none"
+              stroke="currentColor"
+              stroke-width="4.5"
+              class="text-surface"
+            />
+            <circle
+              cx="64"
+              cy="64"
+              r={RADIUS}
+              fill="none"
+              stroke={isPaused ? "currentColor" : "url(#pomo-arc-grad)"}
+              stroke-width="4.5"
+              stroke-linecap="round"
+              stroke-dasharray={CIRCUMFERENCE}
+              stroke-dashoffset={dashOffset}
+              class={`transition-[stroke-dashoffset,color] duration-300 ease-out ${
+                isPaused ? "text-fg-muted" : ""
+              }`}
+            />
+          </g>
+
+          {#if clampedProgress > 0.005}
+            <g
+              class="transition-transform duration-300 ease-out"
+              style={`transform: rotate(${tipDegrees}deg); transform-origin: 64px 64px;`}
+            >
+              <circle
+                cx="64"
+                cy={64 - RADIUS}
+                r="3.1"
+                fill={isPaused ? "var(--dock-fg-muted)" : "var(--dock-accent-fg)"}
+                stroke={isPaused ? "var(--dock-expanded-bg)" : "var(--dock-accent-bg)"}
+                stroke-width="1.6"
+              />
+            </g>
+          {/if}
         </svg>
 
-        <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
+        <div class="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
           <span
-            class={`font-mono text-[32px] leading-none font-bold tracking-[-0.03em] tabular-nums transition-colors duration-200 ${
+            class={`font-mono text-[29px] leading-none font-bold tracking-[-0.03em] tabular-nums transition-colors duration-200 ${
               isPaused ? "text-fg-muted" : "text-fg"
             }`}
           >
             {timeText}
           </span>
-          <span class="text-[10.5px] leading-none font-medium tracking-[0.02em] text-fg-subtle">
+          <span class="text-[9.5px] leading-none font-semibold tracking-[0.08em] uppercase text-fg-muted">
             {phaseLabel}
           </span>
         </div>

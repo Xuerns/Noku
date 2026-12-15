@@ -353,6 +353,7 @@
             timeText={pomodoroController.timeText}
             status={pomodoroController.state.status}
             notification={pomodoroController.activeNotification}
+            showMascot={preferences.showCompactMascot}
             onNaturalWidth={handleCompactWidth}
           />
         {:else if pomodoroController.isActive}
@@ -360,6 +361,7 @@
             phaseLabel={pomodoroController.phaseLabel}
             timeText={pomodoroController.timeText}
             status={pomodoroController.state.status}
+            showMascot={preferences.showCompactMascot}
             onNaturalWidth={handleCompactWidth}
           />
         {:else if mediaController.state.active}

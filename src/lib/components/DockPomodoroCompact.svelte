@@ -10,6 +10,7 @@
     timeText: string;
     status: PomodoroStatus;
     notification?: PomodoroNotification | null;
+    showMascot?: boolean;
     onNaturalWidth?: (width: number) => void;
   }
 
@@ -18,6 +19,7 @@
     timeText,
     status,
     notification = null,
+    showMascot = true,
     onNaturalWidth,
   }: Props = $props();
 
@@ -41,6 +43,7 @@
     void phaseLabel;
     void notification;
     void status;
+    void showMascot;
     if (!mirrorEl || !onNaturalWidth) {
       return;
     }
@@ -51,26 +54,32 @@
   });
 </script>
 
-<div class="relative flex h-full w-full items-center justify-center gap-2 pl-3 pr-4">
-  {#if expression}
-    <img
-      src={expression}
-      alt=""
-      aria-hidden="true"
-      class="h-[21px] w-[30px] shrink-0 -translate-y-[0.5px] select-none object-contain"
-      draggable="false"
-    />
-  {:else}
-    <picture class="flex h-[21px] w-[30px] shrink-0 -translate-y-[0.5px] items-center justify-center">
-      <source srcset={MASCOT["peek-happy"]} media="(prefers-reduced-motion: reduce)" />
+<div
+  class={`relative flex h-full w-full items-center justify-center gap-2 ${
+    showMascot ? "pl-3 pr-4" : "px-4"
+  }`}
+>
+  {#if showMascot}
+    {#if expression}
       <img
-        src={MASCOT["peek-happy-anim"]}
+        src={expression}
         alt=""
         aria-hidden="true"
-        class="h-[21px] w-[30px] select-none object-contain"
+        class="h-[21px] w-[30px] shrink-0 -translate-y-[0.5px] select-none object-contain"
         draggable="false"
       />
-    </picture>
+    {:else}
+      <picture class="flex h-[21px] w-[30px] shrink-0 -translate-y-[0.5px] items-center justify-center">
+        <source srcset={MASCOT["peek-happy"]} media="(prefers-reduced-motion: reduce)" />
+        <img
+          src={MASCOT["peek-happy-anim"]}
+          alt=""
+          aria-hidden="true"
+          class="h-[21px] w-[30px] select-none object-contain"
+          draggable="false"
+        />
+      </picture>
+    {/if}
   {/if}
 
   {#if notification}
@@ -110,9 +119,13 @@
   <div
     bind:this={mirrorEl}
     aria-hidden="true"
-    class="pointer-events-none invisible absolute top-0 left-0 inline-flex h-8 w-max items-center justify-center gap-2 pl-3 pr-4 whitespace-nowrap"
+    class={`pointer-events-none invisible absolute top-0 left-0 inline-flex h-8 w-max items-center justify-center gap-2 whitespace-nowrap ${
+      showMascot ? "pl-3 pr-4" : "px-4"
+    }`}
   >
-    <span class="h-[21px] w-[30px] shrink-0"></span>
+    {#if showMascot}
+      <span class="h-[21px] w-[30px] shrink-0"></span>
+    {/if}
     {#if notification}
       <span class="max-w-[240px] truncate text-[12px] leading-none font-medium tracking-[-0.01em]">
         {notification.message}
