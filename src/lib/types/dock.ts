@@ -49,8 +49,8 @@ export function getDockExpandedDimensions(
   }
   if (tab === "pomodoro") {
     return style === "capsule"
-      ? { width: 816, height: 300 }
-      : { width: 800, height: 284 };
+      ? { width: 816, height: 264 }
+      : { width: 800, height: 248 };
   }
   if (tab === "settings") {
     return style === "capsule"

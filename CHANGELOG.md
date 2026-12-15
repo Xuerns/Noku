@@ -11,7 +11,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 * **pomodoro:** add a backend-owned focus timer with automatic focus, short break, and long break cycling, absolute deadline tracking, monotonic and wall clock reconciliation, generation-based transition deduplication, persisted restore, OS notifications, an audible alert, collapsed dock status, an expanded Pomodoro tab, and duration, session, sound, and volume settings
 * **pomodoro:** add configurable reset, reset cycle, pause, resume, and status-preserving skip behavior with a separate daily completed-session counter and long-break streak
 * **pomodoro:** move timer settings into the expanded Pomodoro tab and replace the native number spinners with segmented minus and plus steppers
+* **pomodoro:** hide timer settings behind a gear button that swaps the timer view for a settings view with a `Back` button
+* **pomodoro:** refine the expanded timer and settings UI with borderless icon and text actions (`Back`, `Skip`, `Reset`, and settings gear), phase-aware headings, a visual focus cycle progress bar, cleaner duration steppers, and a grouped alert sound and volume bar
 * **dock:** widen the expanded Media, Convert, Pomodoro, and Settings tabs to 816 px in capsule style and 800 px in notch style for more usable panel space
+
+### Bug Fixes
+
+* **pomodoro:** apply duration changes to the displayed timer immediately while idle and note that changes apply from the next phase while a timer is active
+* **pomodoro:** play the alert sound for the first phase change after launch and preview the chime when sound or volume changes
 
 ## [0.1.3](https://github.com/Xuerns/Noku/compare/v0.1.2...v0.1.3) (2026-12-09)
 

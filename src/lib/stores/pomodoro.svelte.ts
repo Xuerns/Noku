@@ -34,7 +34,8 @@ export function createPomodoroController(
   let unlistenState: (() => void) | undefined;
   let displayTimer: number | undefined;
   let audioContext: AudioContext | null = null;
-  let lastSeenNotificationId = -1;
+  let lastSeenNotificationId = 0;
+  let snapshotReceived = false;
 
   let remainingMs = $derived.by(() => {
     if (state.status !== "running" || state.endsAtMs === null) {
@@ -122,9 +123,10 @@ export function createPomodoroController(
 
     const nextNotificationId = next.lastNotification?.id ?? null;
     const notificationAdvanced =
-      lastSeenNotificationId >= 0 &&
+      snapshotReceived &&
       nextNotificationId !== null &&
       nextNotificationId > lastSeenNotificationId;
+    snapshotReceived = true;
 
     state = next;
     nowMs = Date.now();
@@ -194,7 +196,15 @@ export function createPomodoroController(
   }
 
   async function updateSettings(settings: PomodoroSettings) {
+    const previous = state.settings;
     await runCommand("pomodoro_update_settings", { settings });
+    const soundChanged =
+      state.settings.soundEnabled &&
+      (!previous.soundEnabled || state.settings.volume !== previous.volume);
+    if (soundChanged) {
+      await prepareAudio();
+      playChime();
+    }
   }
 
   function mount(): () => void {

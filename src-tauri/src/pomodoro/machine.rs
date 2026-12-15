@@ -422,6 +422,10 @@ pub fn apply(
         PomodoroEvent::UpdateSettings(settings) => {
             settings.validate()?;
             next.settings = settings;
+            if next.status == Status::Idle {
+                next.phase_duration_ms = next.phase.duration_ms(&next.settings);
+                next.remaining_ms = next.phase_duration_ms;
+            }
             changed = true;
         }
         PomodoroEvent::Tick { generation } => {
@@ -826,6 +830,27 @@ mod tests {
         let (next, _) = tick(state, &clock);
         assert_eq!(next.phase, Phase::ShortBreak);
         assert_eq!(next.phase_duration_ms, 2 * MINUTE_MS);
+    }
+
+    #[test]
+    fn settings_change_applies_immediately_when_idle() {
+        let clock = FakeClock::new();
+        let state = PomodoroState::initial(&clock.now(), PomodoroSettings::default());
+
+        let changed_settings = PomodoroSettings {
+            focus_minutes: 40,
+            ..PomodoroSettings::default()
+        };
+        let (updated, _) = apply(
+            state,
+            PomodoroEvent::UpdateSettings(changed_settings),
+            clock.now(),
+        )
+        .expect("settings update should succeed");
+
+        assert_eq!(updated.status, Status::Idle);
+        assert_eq!(updated.phase_duration_ms, 40 * MINUTE_MS);
+        assert_eq!(updated.remaining_ms, 40 * MINUTE_MS);
     }
 
     #[test]
